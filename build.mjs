@@ -4,13 +4,16 @@ const files = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/demo/": ["demo/index.html", "text/html; charset=utf-8"],
   "/config.js": ["config.js", "text/javascript; charset=utf-8"],
+  "/audio/check-start.mp3": ["audio/check-start.mp3", "audio/mpeg"],
   "/vendor/elevenlabs-client.min.js": ["vendor/elevenlabs-client.min.js", "text/javascript; charset=utf-8"],
 };
 
 const assets = Object.fromEntries(await Promise.all(
   Object.entries(files).map(async ([route, [file, type]]) => {
-    const body = await readFile(new URL(`public/${file}`, import.meta.url), "utf8");
-    return [route, {body, type}];
+    const binary = type === "audio/mpeg";
+    const bytes = await readFile(new URL('public/' + file, import.meta.url));
+    const body = bytes.toString(binary ? "base64" : "utf8");
+    return [route, {body, type, binary}];
   }),
 ));
 

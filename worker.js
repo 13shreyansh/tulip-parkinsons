@@ -54,7 +54,8 @@ export default {
     const assetPath = url.pathname === "/record/" ? "/demo/" : url.pathname;
     if (!Object.hasOwn(assets, assetPath)) return new Response("Not found", {status: 404});
     const asset = assets[assetPath];
-    return new Response(request.method === "HEAD" ? null : asset.body, {
+    const body = asset.binary ? Uint8Array.from(atob(asset.body), character => character.charCodeAt(0)) : asset.body;
+    return new Response(request.method === "HEAD" ? null : body, {
       headers: {"Content-Type": asset.type, "X-Content-Type-Options": "nosniff"},
     });
   },

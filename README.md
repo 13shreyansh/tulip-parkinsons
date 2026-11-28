@@ -18,18 +18,18 @@ Tulip gives patients a short, spoken check before and after a dose. The clinicia
 
 | Demo time | What you do | What appears on the dashboard |
 | --- | --- | --- |
-| **6:45 am** | Start the morning voice check. Follow Tulip’s prompts to hold “aaah,” repeat “pa-ta-ka,” and say or tap a stiffness rating. | The first voice score and stiffness rating. |
+| **6:45 am** | Start the morning voice check. Follow Tulip’s prompts to hold “aaah,” repeat “pa-ta-ka” as fast and clearly as you can, and say or tap a stiffness rating. | The first voice score and stiffness rating. |
 | **7:00 am** | Click **Log 7:00 am pill**. | The dose marker. |
 | **8:00 am** | Start the next voice check and repeat the tasks. | The post-dose reading beside the first one. |
 | **10:15 am** | Finish the last voice check. | All three readings and an estimate of when the effect started and faded, if the readings support one. |
 
-The **live demo** keeps the patient and clinician views side by side. Each check starts when you click its button. Allow microphone access and speak when the ring says **Start**. The demo clock jumps between checks in the scenario. You provide the voice input each time.
+The **live demo** keeps the patient and clinician views side by side. Each check starts when you click its button. Allow microphone access. After the spoken cue and three-second countdown, speak when the ring says **Start**. Pause when you finish. The demo clock jumps between checks in the scenario. You provide the voice input each time.
 
 To try the whole timeline without a microphone, open the [sample demo](https://tulip-parkinsons.shreyanshagarwal134.chatgpt.site/demo/). Press **Q** at **Morning check**, click **I took my pill**, then press **Q** at both **Peak check** and **Wearing off**. The dashboard labels those readings as simulated.
 
 ## How it works
 
-1. **ElevenLabs leads the interaction.** It asks for each speech task and calls a client tool to start the exercise. The recording ring waits for the prompt to finish and for speech to begin. It pauses when speech stops.
+1. **ElevenLabs leads the interaction.** It asks for each speech task and calls a client tool to start the exercise. Tulip plays a spoken cue, counts down three seconds, and waits for speech. A short pause ends the recording.
 2. **The browser measures the voice.** Web Audio captures the task input. Tulip measures loudness, syllable rate, voice clarity, and pitch steadiness. The agent’s microphone is muted while the browser measures the two exercises.
 3. **The dashboard builds the timeline.** Tulip scores the measurements against a reference baseline. It uses crossings of the demo’s ON threshold to estimate onset and wearing-off between readings. When the readings show an inconclusive pattern, the live summary shows the measurements.
 
@@ -74,7 +74,7 @@ The local `.env` file is gitignored. For deployment, keep the key in the host’
 | [`public/index.html`](public/index.html) | Project overview |
 | [`public/demo/index.html`](public/demo/index.html) | Patient flow, voice measurements, recording controls, and clinician dashboard |
 | [`worker.js`](worker.js) | Routes and the signed ElevenLabs session endpoint |
-| [`build.mjs`](build.mjs) | Packages the site and vendored SDK into `dist/server/index.js` via `npm run build` |
+| [`build.mjs`](build.mjs) | Packages the site, countdown cue, and vendored SDK into `dist/server/index.js` via `npm run build` |
 | [`dev.mjs`](dev.mjs) | Serves the Worker locally |
 
 ## Scope

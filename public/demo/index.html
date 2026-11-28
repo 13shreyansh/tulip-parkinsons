@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tulip · Live demo</title>
+<script>
+if(location.pathname==="/record/"){
+ document.documentElement.dataset.recording="";
+ document.title="Tulip · Recording view";
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE   calm, clinical, kind; a patient's tool first, a doctor's instrument second
+IDEA    one dose of levodopa, made visible by voice: a phone you talk to beside the chart it fills
+PICTURE the live voice ring on the phone, and the doctor's dose timeline with its ON / wearing-off ribbon
+COLOUR  aubergine stage for the projector; white panels; plum for actions; teal ON, amber wearing off, rose OFF
+TYPE    Atkinson Hyperlegible everywhere: built for low-vision readers, which suits older patients
+LAYOUT  stage header with the story stepper and clock; phone left, clinician dashboard right; stacks on narrow screens
+*/
+:root{color-scheme:light dark;
+ --stage:#21142b;--stage2:#2e1d3b;--stage-ink:#f5eff8;--stage-mute:#c3b2cf;--pink:#f293b1;
+ --plum:#4b2363;--plum2:#6a3a86;
+ --on:#147a69;--wear:#b86f08;--off:#b3325a;
+ --on-soft:#d7efe9;--wear-soft:#fbeacd;--off-soft:#f8dbe4;
+ --bg:light-dark(#ffffff,#1b1221);--ink:light-dark(#1d1424,#f1ebf4);--mute:light-dark(#6a5f75,#b6a8c0);
+ --line:light-dark(#e7e1eb,#3b2d45);--soft:light-dark(#f6f2f8,#251a2e);
+ --font:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--stage);color:var(--stage-ink);font:16px/1.5 var(--font);overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+/* stage header */
+.top{display:grid;grid-template-columns:auto 1fr auto;gap:24px;align-items:center;padding:16px 28px 8px}
+.brand{display:flex;gap:12px;align-items:center}
+.brand b{font-size:24px;letter-spacing:.01em}
+.brand span{display:block;color:var(--stage-mute);font-size:14px;line-height:1.3;max-width:260px}
+.steps{display:flex;gap:2px;justify-content:center;list-style:none;margin:0;padding:0;flex-wrap:wrap}.steps button{all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;border-radius:999px}.steps button:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+.steps li{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border-radius:999px;color:var(--stage-mute);font-size:14px;white-space:nowrap}
+.steps li i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1.5px solid currentColor;font-size:12px;font-weight:700}
+.steps li.done{color:var(--stage-ink)}
+.steps li.done i{background:var(--stage-ink);color:var(--stage);border-color:var(--stage-ink)}
+.steps li.now{background:var(--stage2);color:var(--stage-ink);box-shadow:inset 0 0 0 1.5px var(--pink)}
+.steps li.now i{border-color:var(--pink);color:var(--pink)}
+.clock{display:flex;align-items:center;gap:14px}
+.clock div{text-align:right;line-height:1.15}
+.clock small{display:block;color:var(--stage-mute);font-size:13px}
+.clock strong{font-size:30px}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid #ffffff2a;background:transparent;display:grid;place-items:center;color:var(--stage-ink)}
+.iconbtn:hover{background:var(--stage2)}
+.caption{margin:2px auto 14px;text-align:center;font-size:19px;color:var(--stage-ink);min-height:1.5em;max-width:900px;padding:0 20px;text-wrap:balance}
+.caption em{font-style:normal;color:var(--pink);font-weight:700}
+
+/* main split */
+.stage{display:grid;grid-template-columns:auto minmax(0,1fr);gap:32px;padding:0 28px 24px;align-items:start;max-width:1600px;margin:0 auto}
+
+/* phone */
+.phone{--h:clamp(620px,calc(100vh - 150px),860px);height:var(--h);width:calc(var(--h)*.47);background:#120a18;border-radius:46px;padding:12px;box-shadow:0 30px 60px #0007,inset 0 0 0 2px #ffffff14;position:relative}
+.screen{height:100%;background:#fff;color:#1d1424;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;position:relative;font-size:19px}
+.status{display:flex;justify-content:space-between;align-items:center;padding:12px 26px 4px;font-size:14px;font-weight:700;color:#1d1424}
+.notch{position:absolute;top:10px;left:50%;translate:-50% 0;width:96px;height:26px;border-radius:20px;background:#120a18}
+.view{flex:1;display:none;flex-direction:column;padding:14px 22px 22px;overflow:auto}
+.view.show{display:flex}
+.hello{font-size:26px;line-height:1.15;margin:10px 0 2px;font-weight:700}
+.sub{color:#5f5469;margin:0 0 16px;font-size:17px}
+.nextcard{background:#f4eef8;border-radius:22px;padding:16px 18px;margin-bottom:14px}
+.nextcard small{display:block;color:#5f5469;font-size:15px}
+.nextcard b{font-size:23px}
+.pills{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 auto}
+.pill{border-radius:16px;border:2px solid #e3dbe9;padding:10px 4px 8px;text-align:center;font-size:15px;line-height:1.25;color:#5f5469}
+.pill svg{display:block;margin:0 auto 4px}
+.pill.taken{background:#e2f2ee;border-color:#9fd2c6;color:#0f5e51}
+.pill.due{border-color:var(--plum);color:var(--plum);font-weight:700}
+.big{width:100%;min-height:76px;border:0;border-radius:22px;background:var(--plum);color:#fff;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px;box-shadow:0 6px 0 #2f1240}
+.big:active{translate:0 3px;box-shadow:0 3px 0 #2f1240}
+.big small{display:block;font-weight:400;font-size:15px;opacity:.85}
+.ghost{width:100%;min-height:62px;border-radius:20px;border:2px solid #d9cfe1;background:#fff;font-size:19px;font-weight:700;margin-top:10px;color:#3b1d4f}
+
+.agent{display:flex;gap:10px;align-items:flex-start;background:#f4eef8;border-radius:20px;padding:12px 14px;min-height:76px;font-size:18px;line-height:1.35}
+.agent .dot{flex:none;width:30px;height:30px;border-radius:50%;background:var(--plum);display:grid;place-items:center;margin-top:1px}
+.agent.talk .dot{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px #4b236333}}
+.task{text-align:center;margin:18px 0 6px}
+.task small{color:#5f5469;font-size:16px}
+.task h2{font-size:30px;line-height:1.15;margin:4px 0 0}
+.ringwrap{flex:1;display:grid;place-items:center;min-height:220px;position:relative}
+.ringwrap canvas{width:100%;height:100%;position:absolute;inset:0}
+.ringlabel{position:relative;font-size:18px;font-weight:700;color:var(--plum);text-align:center}
+.ringlabel b{display:block;font-size:40px;line-height:1}
+.dots{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.dots i{width:10px;height:10px;border-radius:50%;background:#e1d8e8}
+.dots i.on{background:var(--plum)}
+.scale{display:grid;gap:8px;margin-top:14px}
+.scale button{min-height:56px;border-radius:16px;border:2px solid #ddd3e5;background:#fff;font-size:19px;display:flex;align-items:center;gap:14px;padding:0 16px;text-align:left}
+.scale button b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#f1ebf5;font-size:17px}
+.scale button:hover{border-color:var(--plum)}
+.result{text-align:center;padding-top:12px}
+.badge{width:96px;height:96px;border-radius:50%;margin:8px auto 14px;display:grid;place-items:center}
+.result h2{font-size:28px;line-height:1.15;margin:0 0 8px}
+.result p{margin:0 0 6px;color:#3d3346;font-size:19px}
+.shared svg{flex:none}.shared{display:flex;gap:10px;align-items:center;background:#f4eef8;border-radius:16px;padding:12px 14px;font-size:16px;text-align:left;margin-top:12px;color:#3b1d4f}
+.toast{position:absolute;left:16px;right:16px;bottom:184px;background:#1d1424;color:#fff;border-radius:16px;padding:14px 16px;font-size:17px;opacity:0;translate:0 12px;transition:.25s;pointer-events:none}
+.toast.show{opacity:1;translate:0 0}
+.mine{list-style:none;margin:0 0 auto;padding:0;display:grid;gap:8px}
+.mine li{display:flex;gap:10px;align-items:center;font-size:17px;padding:10px 12px;border-radius:14px;background:#faf8fb}
+.mine li i{width:12px;height:12px;border-radius:50%;flex:none}
+.mh{margin:14px 0 6px;font-size:16px;color:#5f5469;font-weight:400}
+.pills{margin:0}
+
+/* clinician dashboard */
+.dash{background:var(--bg);color:var(--ink);border-radius:28px;padding:20px 26px 22px;display:grid;gap:14px;box-shadow:0 30px 60px #0005}
+.pt{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.av{width:48px;height:48px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:700;color:var(--plum2)}
+.pt div{flex:1}
+.pt b{font-size:19px}
+.pt div span{display:block;color:var(--mute);font-size:15px}
+.live{display:none;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--plum2);background:var(--soft);padding:8px 12px;border-radius:999px}
+.live.show{display:flex}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--off);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+.find{font-size:clamp(24px,2.2vw,34px);line-height:1.14;margin:0;text-wrap:balance;max-width:34ch}
+.find .then{display:block;color:var(--mute);font-size:.66em;line-height:1.3;margin-top:4px}
+.stat b.wait{color:var(--mute);font-size:20px;font-weight:400}
+.you{min-height:1.4em;margin:8px 4px 0;font-size:16px;color:#5f5469;text-align:right}
+.you:not(:empty):before{content:"You: ";font-weight:700;color:#3b1d4f}
+.find+p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.fig{position:relative;height:clamp(220px,31vh,330px)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.stat{background:var(--soft);border-radius:18px;padding:10px 16px}
+.stat small{display:block;color:var(--mute);font-size:14px;line-height:1.3}
+.stat b{font-size:28px;line-height:1.2}
+.lower{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px}
+.lower h3{margin:0 0 8px;font-size:16px}
+.feat{display:grid;gap:10px}
+.fr{display:grid;grid-template-columns:8.5em minmax(0,1fr) 7.4em;gap:10px;align-items:center;font-size:15px}
+.bar{height:10px;border-radius:5px;background:var(--line);position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--plum2);transition:width .6s}
+.fr em{font-style:normal;text-align:right;color:var(--mute);white-space:nowrap}
+.fr em.down{color:var(--off)}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:15px;max-height:170px;overflow:auto}
+.log li{display:grid;grid-template-columns:4.6em 1fr;gap:8px}.log li.empty{display:block}
+.log time{color:var(--mute);white-space:nowrap}
+.empty{color:var(--mute);font-size:15px}
+.chip{display:inline-block;padding:1px 9px;border-radius:999px;font-size:13px;font-weight:700}
+
+/* setup sheet */
+.sheet{position:fixed;inset:0;background:#0009;display:none;place-items:center;padding:20px;z-index:10}
+.sheet.show{display:grid}
+.panel{background:var(--bg);color:var(--ink);border-radius:24px;width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;padding:24px 28px}
+.panel h2{margin:0 0 4px;font-size:26px}
+.panel h3{margin:22px 0 6px;font-size:18px}
+.panel p{margin:4px 0;color:var(--mute);font-size:15px}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.seg button{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
+.seg button[aria-pressed=true]{border-color:var(--plum2);background:var(--soft);font-weight:700}
+.panel input[type=text]{width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--line);padding:0 14px;font:16px var(--font);background:var(--bg);color:var(--ink);margin-top:8px}
+.panel textarea{width:100%;height:150px;border-radius:12px;border:1.5px solid var(--line);padding:12px;font:13px/1.45 var(--font);background:var(--soft);color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--plum);color:#fff;font-weight:700}
+.btn.alt{background:var(--soft);color:var(--ink);border:1.5px solid var(--line)}
+.kbd{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:13px}
+.base{font-size:14px;color:var(--mute)}
+
+@media (max-width:1100px){.stage{grid-template-columns:1fr;justify-items:center}.dash{width:100%}.top{grid-template-columns:1fr auto}.steps{grid-column:1/-1;order:3;justify-content:flex-start}}
+@media (max-width:700px){.top{padding:12px 16px}.stage{padding:0 12px 20px}.phone{--h:640px;width:min(330px,100%)}.lower,.stats{grid-template-columns:1fr}.dash{padding:18px}.brand span{display:none}.caption{font-size:16px}}
+@media (max-height:960px) and (min-width:1101px){.fig{height:clamp(200px,26vh,300px)}.find{font-size:28px}.lower{gap:18px}.feat{gap:7px}}
+/* Recording view */
+:root[data-recording]{color-scheme:light}
+.record-link{color:var(--stage-ink);white-space:nowrap;font-weight:700;text-underline-offset:.2em}
+.record-link:focus-visible{outline:3px solid var(--pink);outline-offset:4px}
+.record-controls,.doctor-label{display:none}
+[data-recording] .top{grid-template-columns:1fr auto;gap:16px;max-width:1480px;margin:auto;padding:9px 24px}
+[data-recording] .brand span{display:none}
+[data-recording] .top .record-link,[data-recording] .top .iconbtn,[data-recording] .steps,[data-recording] .caption{display:none}
+[data-recording] .clock strong{font-size:26px}
+[data-recording] .record-controls{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--stage2);border:1px solid #ffffff22;border-radius:14px;max-width:1432px;margin:0 auto 12px;padding:8px 14px}
+.record-copy h1{margin:0;font-size:22px;line-height:1.2}
+.record-copy p{margin:4px 0 0;color:var(--stage-mute);font-size:15px;line-height:1.3}
+.record-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.record-actions button{min-height:44px;padding:8px 14px;border:1px solid #ffffff45;border-radius:10px;background:transparent;color:var(--stage-ink);font-weight:700;white-space:nowrap}
+.record-actions button:hover{background:var(--stage)}
+.record-actions .record-primary{background:var(--stage-ink);border-color:transparent;color:var(--stage)}
+.record-actions .record-primary:hover{background:#f4ddea}
+.record-actions button:disabled{opacity:.64;cursor:default}
+[data-recording] .stage{max-width:1480px;grid-template-columns:minmax(280px,320px) minmax(0,1fr);gap:18px;padding:0 24px 16px;align-items:stretch;justify-items:stretch}
+[data-recording] .phone{--h:clamp(470px,calc(100dvh - 160px),660px);height:100%;min-height:var(--h);width:100%;padding:9px;border-radius:34px}
+[data-recording] .screen{border-radius:26px}
+[data-recording] .view{padding:10px 16px 16px}
+[data-recording] .hello{font-size:23px}
+[data-recording] .sub{font-size:15px;margin-bottom:12px}
+[data-recording] .nextcard{padding:12px 14px}
+[data-recording] .mine li{padding:8px 10px;font-size:16px}
+[data-recording] .notch{height:20px;top:9px}
+[data-recording] .status{padding:10px 18px 4px}
+[data-recording] .agent{min-height:0;padding:10px 12px;font-size:17px}
+[data-recording] .task{margin:12px 0 6px}
+[data-recording] .task h2{font-size:27px}
+[data-recording] .ringwrap{min-height:170px}
+[data-recording] .ringlabel{font-size:16px}
+[data-recording] .ringlabel b{font-size:34px}
+[data-recording] .scale{gap:5px;margin-top:8px}
+[data-recording] .scale button{min-height:43px}
+[data-recording] .result{padding-top:10px}
+[data-recording] #startBtn,[data-recording] #unwellBtn,[data-recording] #resultActions{display:none}
+[data-recording] .toast{bottom:16px}
+[data-recording] .dash{padding:14px 18px;gap:9px;border-radius:18px;align-content:start}
+[data-recording] .doctor-label{display:block;font-size:21px;font-weight:700;margin:0}
+[data-recording] .pt{gap:9px}
+[data-recording] .av{width:36px;height:36px}
+[data-recording] .find{font-size:clamp(23px,2.1vw,32px);max-width:none}
+[data-recording] .find+p{margin-top:4px}
+[data-recording] .fig{height:clamp(164px,26dvh,236px)}
+[data-recording] .legend{gap:7px 14px}
+[data-recording] .legend span:last-child{display:none}
+[data-recording] .stats{gap:8px}
+[data-recording] .stat{padding:7px 10px;border-radius:12px}
+[data-recording] .stat b{font-size:23px}
+[data-recording] .lower{display:none}
+[data-recording] .dash[data-summary]{box-shadow:0 12px 35px #0006,inset 0 0 0 2px var(--pink)}
+[data-recording] #finding:focus{outline:none}
+@media (max-width:1480px){[data-recording] .record-controls{margin-inline:24px}}
+@media (max-width:840px){[data-recording] .record-controls{align-items:flex-start;flex-direction:column;gap:10px}}
+@media (max-width:720px){
+ [data-recording] .top{padding:10px 14px}
+ [data-recording] .stage{grid-template-columns:1fr;padding-inline:12px}
+ [data-recording] .record-controls{margin-inline:12px}
+ [data-recording] .phone{height:465px;min-height:0;max-width:360px;justify-self:center}
+ [data-recording] .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ [data-recording] .stat b{font-size:19px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+<a class="brand" href="../" style="color:inherit;text-decoration:none" aria-label="About Tulip">
+  <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 38V22" stroke="#9fd2c6" stroke-width="2.5" stroke-linecap="round"/><path d="M20 30c-4-1-7-4-8-8 4 0 7 3 8 8z" fill="#9fd2c6"/><path d="M11 8l4.5 4L20 5l4.5 7L29 8v8c0 5-4 8-9 8s-9-3-9-8z" fill="#f293b1"/><path d="M20 5l4.5 7-4.5 12-4.5-12z" fill="#e5678f"/></svg>
+  <div><b>Tulip</b><span>One-minute voice checks that show how each Parkinson's dose is working</span></div>
+ </a>
+ <ol class="steps" id="steps"></ol>
+ <div class="clock">
+  <a class="record-link" href="/record/">Record demo</a>
+  <div><small id="clockLabel">Simulated time</small><strong class="num" id="clock">6:45 am</strong></div>
+  <button class="iconbtn" id="openSetup" aria-label="Presenter setup"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+ </div>
+</header>
+<p class="caption" id="caption"></p>
+<section class="record-controls" aria-label="Recording controls">
+ <div class="record-copy" aria-live="polite">
+  <h1 id="recordPhase">Before the first pill</h1>
+  <p id="recordHint">The doctor’s chart updates as you go.</p>
+ </div>
+ <div class="record-actions">
+  <button type="button" class="record-primary" id="recordPrimary">Start voice check</button>
+  <button type="button" id="recordReset" hidden>Reset</button>
+ </div>
+</section>
+
+<main class="stage">
+ <!-- Patient phone -->
+ <section class="phone" aria-label="Patient app">
+  <div class="screen">
+   <div class="notch"></div>
+   <div class="status"><span class="num" id="phoneTime">6:45</span><span>Tulip</span></div>
+
+   <div class="view show" id="vHome">
+    <p class="hello" id="hello">Good morning, Mr Tan</p>
+    <p class="sub" id="today">Saturday 28 November</p>
+    <div class="nextcard" id="nextCard"><small>Your next check</small><b>Before your 7:00 am pill</b></div>
+    <div class="pills" id="pills"></div>
+    <div id="mine" style="margin-bottom:auto"></div>
+    <button class="big" id="startBtn"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Start my check<small>About 1 minute</small></span></button>
+    <button class="ghost" id="unwellBtn">I don't feel right now</button>
+   </div>
+
+   <div class="view" id="vCheck">
+    <div class="agent" id="agent"><span class="dot"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span><span id="agentText">Hello</span></div>
+    <p class="you" id="youText" aria-live="polite"></p>
+    <div class="task"><small id="taskStep">Step 1 of 3</small><h2 id="taskTitle">Say "aaah"</h2></div>
+    <div class="ringwrap"><canvas id="ring"></canvas><div class="ringlabel" id="ringLabel"></div></div>
+    <div class="dots" id="dots"><i></i><i></i><i></i></div>
+   </div>
+
+   <div class="view" id="vStiff">
+    <div class="agent"><span class="dot"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span><span id="stiffPrompt">How stiff do you feel right now? Tap one.</span></div>
+    <div class="task"><small>Step 3 of 3</small><h2>How stiff do you feel?</h2></div>
+    <div class="scale" id="scale"></div>
+   </div>
+
+   <div class="view" id="vResult">
+    <div class="result" id="resultBody"></div>
+    <div style="margin-top:auto" id="resultActions"></div>
+   </div>
+
+   <div class="toast" id="toast" role="status"></div>
+  </div>
+ </section>
+
+ <!-- Clinician dashboard -->
+ <section class="dash" aria-label="Doctor dashboard">
+  <p class="doctor-label">Doctor’s dashboard</p>
+  <div class="pt">
+   <span class="av">TW</span>
+   <div><b>Tan Wei Ming, 68</b><span>Parkinson's for 6 years. Levodopa/carbidopa 100/25 mg at 7:00, 11:00, 15:00 and 19:00</span></div>
+   <span class="live" id="live"><i></i>Checking now</span>
+  </div>
+  <div>
+   <h2 class="find" id="finding">Waiting for today's first voice check</h2>
+   <p id="findSub">Dr Lim's view. Each dot is a one-minute voice check, scored against Mr Tan's own best voice.</p>
+  </div>
+  <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Voice score through the day with dose times"></svg></div>
+  <div class="legend">
+   <span><i style="background:var(--on)"></i>ON, 75 and above</span>
+   <span><i style="background:var(--wear)"></i>Wearing off, 50 to 74</span>
+   <span><i style="background:var(--off)"></i>OFF, below 50</span>
+   <span><i style="background:transparent;border:2px dashed var(--mute)"></i>Yesterday (sample data)</span>
+  </div>
+  <div class="stats">
+   <div class="stat"><small>Took effect after the 7:00 pill</small><b class="num" id="sOnset">–</b></div>
+   <div class="stat"><small>ON time from this dose</small><b class="num" id="sOn">–</b></div>
+   <div class="stat"><small>Stiffness he reported, out of 5</small><b class="num" id="sStiff">–</b></div>
+  </div>
+  <div class="lower">
+   <div><h3 id="featHead">Latest check, compared with his best</h3><div class="feat" id="feat"><p class="empty">Measurements appear after the first check.</p></div></div>
+   <div><h3>Today</h3><ul class="log" id="log"><li class="empty">Nothing yet today.</li></ul></div>
+  </div>
+ </section>
+</main>
+
+<!-- Presenter setup -->
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+ <div class="panel">
+  <div class="row" style="justify-content:space-between;margin:0"><h2 id="setupTitle">Presenter setup</h2><button class="btn alt" id="closeSetup">Close</button></div>
+  <p>Only you see this. Set it up before the demo, then close it.</p>
+
+  <h3>Patient voice</h3>
+  <p>Both modes wait for your voice. Live microphone uses your measurements, and simulated patient uses sample scores. Press Q for a sample check without a microphone.</p>
+  <div class="seg" id="segMode"><button data-v="live">Live microphone</button><button data-v="sim">Simulated patient</button></div>
+  <p id="micStatus" class="base"></p>
+
+  <h3>Personal best voice</h3>
+  <p>Record the presenter's normal, healthy-sounding voice once. Every check is scored against this. Without it, rough defaults are used.</p>
+  <div class="row"><button class="btn" id="calBtn">Record my normal voice</button><button class="btn alt" id="calReset">Use defaults</button></div>
+  <p class="base" id="baseText"></p>
+
+  <h3>Agent voice</h3>
+  <div class="seg" id="segVoice"><button data-v="eleven">ElevenLabs agent</button><button data-v="mute">Captions only</button></div>
+  <input type="text" id="agentId" placeholder="ElevenLabs agent ID, for example agent_01abc..." aria-label="ElevenLabs agent ID">
+  <p id="agentStatus">Paste an ElevenLabs agent ID to use it here. If the agent is unavailable, follow the on-screen prompts.</p>
+  <textarea id="prompt" readonly></textarea>
+  <div class="row"><button class="btn alt" id="copyPrompt">Copy agent setup</button><span class="base" id="copyMsg"></span></div>
+
+  <h3>Check length</h3>
+  <div class="seg" id="segLen"><button data-v="3">3 seconds per task (fast demo)</button><button data-v="5">5 seconds per task</button></div>
+
+  <h3>Presenter keys</h3>
+  <p><span class="kbd">→</span> or <span class="kbd">N</span> next step. <span class="kbd">←</span> back. <span class="kbd">Enter</span> start the check on the phone. <span class="kbd">Q</span> quick check (simulated result, no tasks). <span class="kbd">R</span> reset the demo. <span class="kbd">S</span> this panel.</p>
+  <div class="row"><button class="btn alt" id="resetBtn">Reset demo</button></div>
+ </div>
+</div>
+
+<script src="../config.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const DOSES=[420,660,900,1140];           // minutes after midnight
+const STEPS=[
+ {id:"morning",t:405,label:"Morning check",cap:"<em>6:45 am.</em> Before his first pill, Mr Tan does a one-minute voice check."},
+ {id:"dose",t:420,label:"Takes pill",cap:"<em>7:00 am.</em> He takes his pill and tells Tulip. The dose time is logged."},
+ {id:"peak",t:480,label:"Peak check",cap:"<em>8:00 am.</em> An hour later, the medicine should be working best."},
+ {id:"wearing",t:615,label:"Wearing off",cap:"<em>10:15 am.</em> Before his next pill, Tulip listens for the dose wearing off."},
+ {id:"doctor",t:620,label:"Doctor view",cap:"<em>Dr Lim's view.</em> Exactly when this dose started and stopped working."}
+];
+const DEFAULT_BASE={loud:-26,rate:5.5,hnr:14,sd:0.35};
+const store={get(k,d){try{const v=localStorage.getItem("tulip:"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("tulip:"+k,JSON.stringify(v))}catch(e){}}};
+
+const recordingView=document.documentElement.hasAttribute("data-recording");
+const S={step:0,clock:405,checks:[],taken:[],log:[],running:false,
+ mode:recordingView?"live":store.get("mode","sim"),
+ voice:!recordingView&&store.get("voice","eleven")==="mute"?"mute":"eleven",
+ agentId:recordingView?"":store.get("agentId",""),
+ len:recordingView?3:store.get("len",5),base:recordingView?null:store.get("base",null)};
+
+const fmt=m=>{m=Math.round(m);let h=Math.floor(m/60),mm=m%60,ap=h>=12?"pm":"am";h=h%12||12;return h+":"+String(mm).padStart(2,"0")+" "+ap};
+const fmtShort=m=>fmt(m).replace(/ (am|pm)/,"");
+const dur=m=>{m=Math.round(m);if(m<60)return m+" min";const h=Math.floor(m/60),r=m%60;return h+" h"+(r?" "+r+" min":"")};
+const base=()=>S.base||DEFAULT_BASE;
+const stateOf=s=>s>=75?"on":s>=50?"wear":"off";
+const STATE={on:{name:"ON",col:"var(--on)",soft:"var(--on-soft)"},wear:{name:"Wearing off",col:"var(--wear)",soft:"var(--wear-soft)"},off:{name:"OFF",col:"var(--off)",soft:"var(--off-soft)"}};
+
+/* ---------- scoring ---------- */
+function score(f){
+ const b=base();
+ const pL=clamp((b.loud-f.loud)*4,0,40), pR=clamp((1-f.rate/b.rate)*100,0,30),
+       pC=clamp((b.hnr-f.hnr)*2.5,0,20), pS=clamp((f.sd-b.sd)*12,0,10);
+ return Math.round(clamp(100-pL-pR-pC-pS,3,100));
+}
+// preset voices for simulated mode and quick checks, relative to the baseline
+function simFeatures(kind){
+ const b=base(),j=()=>(Math.random()-.5);
+ const P={off:{dl:-6,rr:.76,dh:-4,ds:.4},on:{dl:-.4,rr:.97,dh:-.4,ds:.04},wear:{dl:-3.5,rr:.83,dh:-2.5,ds:.2}}[kind];
+ return {loud:b.loud+P.dl+j()*.6,rate:b.rate*P.rr+j()*.1,hnr:b.hnr+P.dh+j()*.4,sd:b.sd+P.ds+Math.abs(j())*.03};
+}
+const simKind=()=>({morning:"off",dose:"on",peak:"on",wearing:"wear",doctor:"wear"})[STEPS[S.step].id];
+
+/* ---------- audio ---------- */
+let AC=null,AN=null,BUF=null,MIC=null;
+async function ensureMic(signal){
+ if(MIC?.active)return true;
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  if(signal?.aborted){stream.getTracks().forEach(track=>track.stop());return false}
+  MIC=stream;
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  const src=AC.createMediaStreamSource(stream);
+  AN=AC.createAnalyser();AN.fftSize=2048;src.connect(AN);BUF=new Float32Array(AN.fftSize);
+  await AC.resume();
+  if(signal?.aborted)return false;
+  $("#micStatus").textContent="Microphone ready.";
+  return true;
+ }catch{
+  if(!signal?.aborted)stopMic();
+  $("#micStatus").textContent="Microphone unavailable. Allow access to record, or press Q for a sample check.";
+  return false;
+ }
+}
+function stopMic(){
+ MIC?.getTracks().forEach(track=>track.stop());
+ if(AC&&AC.state!=="closed")AC.close().catch(()=>{});
+ MIC=AC=AN=BUF=null;
+}
+function analyseFrame(withPitch){
+ AN.getFloatTimeDomainData(BUF);
+ let ss=0;for(let i=0;i<BUF.length;i++)ss+=BUF[i]*BUF[i];
+ const db=20*Math.log10(Math.sqrt(ss/BUF.length)+1e-9);
+ let f0=0,r=0;
+ if(withPitch&&db>-55){
+  const sr=AC.sampleRate,N=1024,minL=Math.floor(sr/400),maxL=Math.min(Math.floor(sr/70),BUF.length-N);
+  let best=0,bl=0;
+  for(let L=minL;L<=maxL;L++){
+   let xy=0,xx=0,yy=0;
+   for(let i=0;i<N;i++){const a=BUF[i],c=BUF[i+L];xy+=a*c;xx+=a*a;yy+=c*c}
+   const v=xy/Math.sqrt(xx*yy+1e-12);if(v>best){best=v;bl=L}
+  }
+  if(best>.55){f0=sr/bl;r=Math.min(best,.999)}
+ }
+ return {db,f0,r};
+}
+function summarise(task,frames){
+ if(task==="aaah"){
+  const v=frames.filter(f=>f.db>-55);
+  const loud=v.length?v.reduce((a,f)=>a+f.db,0)/v.length:-60;
+  const p=v.filter(f=>f.f0>0);
+  let hnr=0,sd=1.5;
+  if(p.length>4){
+   const rs=p.map(f=>10*Math.log10(f.r/(1-f.r))).sort((a,b)=>a-b);hnr=rs[Math.floor(rs.length/2)];
+   const fs=p.map(f=>f.f0).sort((a,b)=>a-b),med=fs[Math.floor(fs.length/2)];
+   const st=p.map(f=>12*Math.log2(f.f0/med)).filter(x=>Math.abs(x)<3);
+   const m=st.reduce((a,x)=>a+x,0)/st.length;sd=Math.sqrt(st.reduce((a,x)=>a+(x-m)**2,0)/st.length);
+  }
+  return {loud,hnr,sd,voiced:v.length/frames.length};
+ }
+ // pa-ta-ka syllable rate from the loudness envelope
+ const e=frames.map((f,i)=>({t:f.t,db:(frames[Math.max(0,i-1)].db+f.db+frames[Math.min(frames.length-1,i+1)].db)/3}));
+ const sorted=e.map(x=>x.db).sort((a,b)=>a-b),floor=sorted[Math.floor(sorted.length*.2)]||-70;
+ const peaks=[];let lastMin=Infinity;
+ for(let i=1;i<e.length-1;i++){
+  lastMin=Math.min(lastMin,e[i].db);
+  if(e[i].db>=e[i-1].db&&e[i].db>e[i+1].db&&e[i].db>floor+8&&e[i].db>-55&&e[i].db-lastMin>=4){
+   if(!peaks.length||e[i].t-peaks[peaks.length-1].t>=90){peaks.push(e[i]);lastMin=Infinity}
+  }
+ }
+ let rate=0;
+ if(peaks.length>=3)rate=(peaks.length-1)/((peaks[peaks.length-1].t-peaks[0].t)/1000);
+ else rate=peaks.length/(frames.length?(frames[frames.length-1].t-frames[0].t)/1000:1);
+ return {rate:clamp(rate,0,9)};
+}
+
+/* ---------- ring visual ---------- */
+const ring=$("#ring");let ringLevel=0,ringProg=0,ringOn=false;
+function drawRing(){
+ const r=ring.getBoundingClientRect(),dpr=devicePixelRatio||1;
+ if(ring.width!==Math.round(r.width*dpr)){ring.width=r.width*dpr;ring.height=r.height*dpr}
+ const c=ring.getContext("2d"),W=ring.width,H=ring.height,cx=W/2,cy=H/2,R=Math.min(W,H)*.42;
+ c.clearRect(0,0,W,H);
+ c.lineWidth=12*dpr;c.lineCap="round";
+ c.strokeStyle="#ece4f1";c.beginPath();c.arc(cx,cy,R,0,Math.PI*2);c.stroke();
+ if(ringProg>0){c.strokeStyle="#4b2363";c.beginPath();c.arc(cx,cy,R,-Math.PI/2,-Math.PI/2+Math.PI*2*ringProg);c.stroke()}
+ const inner=R*.42+R*.42*ringLevel;
+ c.fillStyle="#4b23631f";c.beginPath();c.arc(cx,cy,inner,0,Math.PI*2);c.fill();
+ c.fillStyle="#4b236333";c.beginPath();c.arc(cx,cy,inner*.72,0,Math.PI*2);c.fill();
+ if(ringOn)requestAnimationFrame(drawRing);
+}
+function ringStart(){if(!ringOn){ringOn=true;requestAnimationFrame(drawRing)}}
+
+/* ---------- screens ---------- */
+function show(id){$$(".view").forEach(v=>v.classList.toggle("show",v.id===id))}
+let toastT;function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("show"),2600)}
+function setDots(n){$$("#dots i").forEach((d,i)=>d.classList.toggle("on",i<n))}
+
+const TASKS={
+ aaah:{title:'Say "aaah"',line:"Take a breath, then say aaah steadily until the circle fills."},
+ pataka:{title:'Say "pa-ta-ka"',line:"Repeat pa-ta-ka clearly until the circle fills."}
+};
+function taskLabel(title,detail=""){
+ const label=$("#ringLabel");
+ if(label.textContent===title+detail)return;
+ const heading=document.createElement("b");
+ heading.textContent=title;
+ label.replaceChildren(heading,detail);
+}
+async function recordTask(task,signal,agent=null){
+ const cue=TASKS[task],vowel=task==="aaah";
+ show("vCheck");
+ $("#taskTitle").textContent=cue.title;
+ $("#taskStep").textContent="Step "+(vowel?1:2)+" of 3";
+ setDots(vowel?1:2);
+ ringProg=0;ringLevel=0;ringStart();
+
+ if(agent){
+  taskLabel("Listen","Start after Tulip's prompt");
+  if(!(await agent.afterPrompt())||signal.aborted)return null;
+  agent.mute(true);
+ }else $("#agentText").textContent=cue.line;
+ taskLabel("Start","The timer begins when you speak");
+
+ const target=S.len*1000,deadline=performance.now()+22000;
+ const frames=[];
+ let elapsed=0,onset=0,lastVoice=-Infinity,previous=performance.now(),start=null;
+ try{
+  while(!signal.aborted&&performance.now()<deadline){
+   const now=performance.now(),dt=Math.min(75,now-previous);
+   previous=now;
+   const frame=analyseFrame(vowel);
+   const voiced=frame.db>=-52&&(!vowel||frame.f0>0);
+   if(voiced)lastVoice=now;
+   if(start===null){
+    onset=voiced?onset+dt:0;
+    if(onset>=140)start=now;
+   }
+   if(start!==null){
+    frames.push({...frame,t:now-start});
+    const active=voiced||(!vowel&&now-lastVoice<220);
+    if(active)elapsed+=dt;
+    ringProg=Math.min(1,elapsed/target);
+    ringLevel=voiced?clamp((frame.db+60)/45,0,1):0;
+    if(elapsed>=target){
+     const sample=summarise(task,frames);
+     if(vowel||sample.rate>=1){taskLabel("Done");return sample}
+     break;
+    }
+    taskLabel(String(Math.ceil((target-elapsed)/1000)),active?"Listening":"Keep speaking to continue");
+   }
+   await sleep(32);
+  }
+ }finally{
+  ringLevel=0;
+  agent?.mute(false);
+ }
+ if(!signal.aborted)taskLabel("Try again","I didn't hear enough to finish");
+ return null;
+}
+function showStiffness(onRating,canSpeak){
+ show("vStiff");
+ $("#stiffPrompt").textContent=canSpeak?"How stiff do you feel right now? Tap one, or just say it.":"How stiff do you feel right now? Tap one.";
+ const opts=[[1,"Not stiff"],[2,"A little"],[3,"Somewhat"],[4,"Very"],[5,"Hard to move"]];
+ $("#scale").innerHTML=opts.map(([n,l])=>'<button data-n="'+n+'"><b>'+n+'</b>'+l+'</button>').join("");
+ $$("#scale button").forEach(b=>b.onclick=()=>onRating(+b.dataset.n));
+}
+let activeCheck=null,calibrating=false;
+async function runCheck(opts={}){
+ if(S.running||calibrating)return;
+ const controller=new AbortController(),signal=controller.signal;
+ activeCheck=controller;S.running=true;$("#live").classList.add("show");
+ renderRecording();
+ const step=STEPS[S.step].id,unwell=!!opts.unwell;
+ try{
+  if(opts.quick){
+   const kind=simKind();
+   finishCheck(simFeatures(kind),{off:4,on:1,wear:3}[kind],unwell,true);
+   return;
+  }
+  if(!(await ensureMic(signal))){
+   if(!signal.aborted)toast(recordingView?"Allow microphone access, then start the check again.":"Allow microphone access to record, or press Q for a sample check.");
+   return;
+  }
+  if(S.voice==="eleven"&&(S.agentId||AGENT.id)){
+   try{await runEleven(step,unwell,signal);return}
+   catch{
+    if(signal.aborted)return;
+    toast("Voice connection unavailable. Follow the prompts on screen.");
+   }
+  }
+  const held=await recordTask("aaah",signal);
+  const repeated=held&&await recordTask("pataka",signal);
+  if(signal.aborted)return;
+  if(!repeated){
+   show("vHome");renderHome();
+   toast("I didn't hear enough. Start the check to try again.");
+   return;
+  }
+  const stiffness=await new Promise(resolve=>{
+   showStiffness(resolve,false);
+   signal.addEventListener("abort",()=>resolve(null),{once:true});
+  });
+  if(!signal.aborted)finishCheck({...held,...repeated},stiffness,unwell,false);
+ }finally{
+  if(activeCheck===controller){
+   activeCheck=null;endAgent();stopMic();ringOn=false;
+   S.running=false;$("#live").classList.remove("show");$("#agent").classList.remove("talk");
+   renderRecording();
+  }
+ }
+}
+function finishCheck(f,stiff,unwell,quick){
+ if(!quick&&S.mode==="sim")f=simFeatures(simKind());
+ const sc=score(f),st=stateOf(sc),t=S.clock;
+ const prev=S.checks.filter(c=>c.t<t);
+ const best=prev.length?prev.reduce((a,c)=>c.score>a.score?c:a):null;
+ S.checks=S.checks.filter(c=>c.t!==t);
+ const chk={t,score:sc,state:st,f,stiff,unwell,quick,simulated:S.mode!=="live"||quick};
+ S.checks.push(chk);S.checks.sort((a,b)=>a.t-b.t);
+ addLog(t,`Voice check: <span class="chip" style="background:${STATE[st].soft};color:${STATE[st].col}">${STATE[st].name} ${sc}</span>, stiffness ${stiff} of 5${chk.simulated?" (simulated)":""}`);
+ const r=patientResult(chk,best);
+ if(r.alert)addLog(t,"Alert sent to Dr Lim: "+r.alert);
+ renderResult(r);renderDash();
+ return r;
+}
+function nextDose(t){return DOSES.find(d=>d>t&&!S.taken.includes(d))}
+function patientResult(c,best){
+ const nd=nextDose(c.t),due=DOSES.find(d=>d>=c.t&&d-c.t<=30&&!S.taken.includes(d));
+ const icon=c.state==="on"?'<path d="M6 12.5l4 4 8-9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>':'<path d="M12 7v6M12 16.5v.5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>';
+ const col=c.state==="on"?"var(--on)":c.state==="wear"?"var(--wear)":"var(--plum)";
+ let h,p,alert="",pillDue=null;
+ let ic=icon,cl=col;
+ if(due){h="Thank you, Mr Tan";p=`That was your before-pill check. It's time for your ${fmt(due)} pill.`;pillDue=due;ic='<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)" stroke="#fff" stroke-width="2.4" fill="none"/><path d="M9.5 8.5l5 7" stroke="#fff" stroke-width="2.4"/>';cl="var(--plum)"}
+ else if(c.state==="on"){h="You sound strong and clear";p="Your medicine seems to be working well. Enjoy your morning."}
+ else if(c.state==="wear"){
+  h="You sound a little softer";
+  p=(best&&best.state==="on"?`Softer than at ${fmt(best.t)}. `:"")+(nd?`Your ${fmt(nd)} pill is in ${dur(nd-c.t)}.`:"");
+  alert=`dose may be wearing off, ${nd?dur(nd-c.t)+" before the "+fmt(nd)+" pill":"between doses"}`;
+ } else {h="You sound softer and slower than usual";p="If you feel unwell, please call your care team.";alert="voice in OFF range between doses"}
+ return {icon:ic,col:cl,h,p,alert,pillDue};
+}
+function renderResult(r){
+ show("vResult");
+ $("#resultBody").innerHTML=`<div class="badge" style="background:${r.col}"><svg width="48" height="48" viewBox="0 0 24 24">${r.icon}</svg></div><h2>${esc(r.h)}</h2><p>${esc(r.p)}</p>`+
+  (r.alert?`<div class="shared"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4b2363" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>I've shared this with Dr Lim. You don't need to do anything now.</div>`:"");
+ $("#resultActions").innerHTML=r.pillDue?`<button class="big" id="tookBtn"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="M9.5 8.5l5 7" /></svg>I took my pill</button>`:`<button class="big" id="doneBtn">Done</button>`;
+ const tb=$("#tookBtn");if(tb)tb.onclick=()=>takePill(r.pillDue);
+ const db=$("#doneBtn");if(db)db.onclick=()=>{endAgent();show("vHome");renderHome()};
+}
+function takePill(d,byVoice=false){
+ if(S.taken.includes(d))return;
+ S.taken.push(d);
+ addLog(d,byVoice?"Pill taken, logged by voice":"Pill taken, confirmed on screen");
+ if(byVoice){renderDash();return}
+ if(STEPS[S.step].id==="morning"){
+  S.step=1;S.clock=STEPS[1].t;renderSteps();
+ }
+ if(!recordingView)toast("Pill logged at "+fmt(d)+". Well done.");
+ show("vHome");renderHome();renderDash();
+}
+function addLog(t,html){S.log.push({t,html});S.log.sort((a,b)=>a.t-b.t)}
+
+/* ---------- ElevenLabs agent mode ---------- */
+let conv=null,elLib=null;
+const AGENT={id:window.TULIP_AGENT_ID||"",server:false};
+function loadEleven(){
+ if(window.ElevenLabsClient)return Promise.resolve(window.ElevenLabsClient);
+ if(elLib)return elLib;
+ elLib=new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="../vendor/elevenlabs-client.min.js";sc.onload=()=>res(window.ElevenLabsClient);sc.onerror=()=>{elLib=null;rej(new Error("Could not load the ElevenLabs client"))};document.head.appendChild(sc)});
+ return elLib;
+}
+async function agentConnection(){
+ // A signed URL from our server keeps the API key off the page. Fall back to the agent ID.
+ const manual=S.agentId&&S.agentId!==AGENT.id?S.agentId:"";
+ if(!manual){try{const r=await fetch("../api/agent-session",{cache:"no-store"});if(r.ok){const j=await r.json();if(j.signedUrl)return {signedUrl:j.signedUrl};if(j.agentId)return {agentId:j.agentId,connectionType:"websocket"}}}catch(e){}}
+ const id=manual||AGENT.id;if(!id)throw new Error("No ElevenLabs agent set up");
+ return {agentId:id,connectionType:"websocket"};
+}
+async function runEleven(step,unwell,signal){
+ const lib=await loadEleven();
+ if(signal.aborted)return;
+ const samples={aaah:null,pataka:null};
+ let session,finished=false,recording=false,speaking=false,modeChanged=performance.now(),lastUserMessage="",resolveDone;
+ const done=new Promise(resolve=>resolveDone=resolve);
+ const sessionController=new AbortController();
+ const abortSession=()=>{sessionController.abort();resolveDone()};
+ signal.addEventListener("abort",abortSession,{once:true});
+ const micSignal=sessionController.signal;
+ $("#youText").textContent="";
+ show("vCheck");$("#taskStep").textContent="";$("#taskTitle").textContent="Your voice check";
+ setDots(0);ringProg=0;ringLevel=0;taskLabel("Connecting");ringStart();
+ $("#agentText").textContent="Connecting to your Tulip assistant…";
+
+ function finish(level){
+  if(finished||micSignal.aborted)return "Check already ended.";
+  if(!samples.aaah||!samples.pataka||!Number.isInteger(level)||level<1||level>5){
+   return "The check needs both recordings and a stiffness rating from 1 to 5.";
+  }
+  finished=true;
+  if(conv===session)endAgent();
+  finishCheck({...samples.aaah,...samples.pataka},level,unwell,false);
+  resolveDone();
+  return "Check complete. End the call.";
+ }
+ const agent={
+  async afterPrompt(){
+   const requested=performance.now(),deadline=requested+5000;
+   while(!micSignal.aborted&&performance.now()<deadline){
+    if(!speaking&&performance.now()-Math.max(modeChanged,requested)>=350)return true;
+    await sleep(25);
+   }
+   return false;
+  },
+  mute(value){
+   try{session?.setMicMuted(value)}catch{}
+  }
+ };
+ try{
+  const conn=await agentConnection();
+  if(signal.aborted)return;
+  session=await lib.Conversation.startSession({...conn,
+   dynamicVariables:{patient_name:"Mr Tan",check_type:unwell?"unwell, patient asked for a check":step,time_now:fmt(S.clock),next_dose_time:"shown on the patient's screen after the check"},
+   clientTools:{
+    run_voice_task:async({task})=>{
+     if(micSignal.aborted)return "Check ended.";
+     const expected=samples.aaah?"pataka":"aaah";
+     const requested=String(task).toLowerCase().replace(/[^a-z]/g,"");
+     if(recording)return "Wait for the current recording to finish.";
+     if(samples.pataka)return "Both tasks are complete. Ask for the stiffness rating.";
+     if(requested!==expected)return "Ask for "+expected+" first.";
+     recording=true;
+     let sample;
+     try{sample=await recordTask(expected,micSignal,agent)}
+     finally{recording=false}
+     if(micSignal.aborted)return "Check ended.";
+     if(!sample)return "Not recorded. Ask the patient to try the same task again, then call the tool for that task.";
+     samples[expected]=sample;
+     if(samples.pataka)showStiffness(finish,true);
+     return expected==="aaah"?"Aaah recorded. Ask for pa-ta-ka next.":"Pa-ta-ka recorded. Ask for the stiffness rating now.";
+    },
+    record_stiffness:async({level})=>finish(Number(level)),
+    log_dose:async()=>{
+     const dose=DOSES.find(d=>Math.abs(d-S.clock)<=30&&!S.taken.includes(d));
+     if(!dose||!/\b(?:i(?:'ve| have)? (?:just )?(?:took|taken) (?:my|the) (?:pill|dose|medicine))\b/i.test(lastUserMessage)){
+      return "No dose was logged. The patient can confirm it on screen. Continue the voice check without a reminder.";
+     }
+     takePill(dose,true);lastUserMessage="";
+     return "Dose logged. Continue the voice check without a reminder.";
+    },
+    finish_check:async()=>finished?"Check complete. End the call.":"Complete both recordings and record the patient's stiffness first."
+   },
+   onMessage:({message,source})=>{
+    if(!message||micSignal.aborted||finished)return;
+    if(source==="user"){lastUserMessage=message;$("#youText").textContent=message}
+    else $("#agentText").textContent=message;
+   },
+   onModeChange:({mode})=>{
+    if(micSignal.aborted||finished)return;
+    speaking=mode==="speaking";modeChanged=performance.now();
+    $("#agent").classList.toggle("talk",speaking);
+   },
+   onDisconnect:abortSession
+  });
+  if(micSignal.aborted||finished)stopSession(session);
+  else conv=session;
+  await done;
+  if(!finished&&!signal.aborted)throw new Error("The voice check disconnected");
+ }finally{
+  signal.removeEventListener("abort",abortSession);
+  sessionController.abort();
+  if(conv===session)endAgent();
+ }
+}
+function stopSession(session){
+ try{session.setVolume({volume:0})}catch{}
+ try{Promise.resolve(session.endSession()).catch(()=>{})}catch{}
+}
+function endAgent(){
+ const session=conv;
+ conv=null;
+ if(session)stopSession(session);
+}
+
+/* ---------- home ---------- */
+function renderHome(){
+ const t=S.clock;
+ $("#phoneTime").textContent=fmtShort(t);
+ $("#hello").textContent=(t<720?"Good morning":"Good afternoon")+", Mr Tan";
+ $("#pills").innerHTML=DOSES.map(d=>{const tk=S.taken.includes(d),due=!tk&&d===nextDose(t-31);
+  return `<div class="pill ${tk?"taken":due?"due":""}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">${tk?'<path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/>':'<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)"/>'}</svg>${fmtShort(d)}<br>${tk?"Taken":due?"Next":"Later"}</div>`}).join("");
+ const id=STEPS[S.step].id,nd=nextDose(t-1);
+ const card={morning:["Your next check","Before your 7:00 am pill"],dose:["Time for your pill",fmt(420)+" pill"],peak:["Your next check","Now, an hour after your pill"],wearing:["Your next check","Now, before your 11:00 am pill"],doctor:["Your next pill",nd?fmt(nd):"Tomorrow"]}[id];
+ $("#nextCard").innerHTML=`<small>${card[0]}</small><b>${card[1]}</b>`;
+ const words={on:"You sounded strong",wear:"You sounded a little softer",off:"Your voice was quieter"};
+ $("#mine").innerHTML=S.checks.length?'<div><h4 class="mh">Your checks today</h4><ul class="mine">'+S.checks.map(c=>`<li><i style="background:${STATE[c.state].col}"></i><span class="num">${fmtShort(c.t)}</span> ${words[c.state]}</li>`).join("")+"</ul></div>":"";
+}
+
+/* ---------- dashboard ---------- */
+function curve(){
+ // knots: checks plus the dose time holding the pre-dose value
+ const k=S.checks.map(c=>({t:c.t,s:c.score}));
+ S.taken.forEach(d=>{const pre=[...k].filter(x=>x.t<=d).pop();if(pre&&!k.some(x=>x.t===d))k.push({t:d,s:pre.s,dose:true})});
+ return k.sort((a,b)=>a.t-b.t);
+}
+function crossings(k,th){const out=[];for(let i=1;i<k.length;i++){const a=k[i-1],b=k[i];if((a.s<th)!==(b.s<th)){out.push({t:a.t+(th-a.s)/(b.s-a.s)*(b.t-a.t),up:b.s>=th})}}return out}
+function metrics(){
+ const k=curve(),x=crossings(k,75);
+ const up=x.find(c=>c.up&&c.t>=420),down=up?x.find(c=>!c.up&&c.t>up.t):null;
+ return {k,up,down};
+}
+function yesterday(t){ // sample curve: four doses, each peaking ~1h after and fading
+ let s=34;DOSES.forEach(d=>{const dt=t-d;if(dt>0)s=Math.max(s,34+58*Math.exp(-(((dt-70)/95)**2)))});return s;
+}
+function renderDash(){
+ const {k,up,down}=metrics(),last=S.checks[S.checks.length-1];
+ // headline
+ let F="Waiting for today's first voice check",sub="Dr Lim's view. Each dot is a one-minute voice check, scored against Mr Tan's own best voice.";
+ if(last&&!S.taken.length){F=`Morning check: voice in the ${STATE[last.state].name} range before his first pill`;}
+ if(S.taken.length&&!up){F=`7:00 am pill logged. Waiting to see it take effect.`}
+ if(up&&!down){F=`The 7:00 am pill took effect after about ${dur(up.t-420)}<span class="then">Still in the ON range at the latest check.</span>`}
+ if(up&&down){F=`The 7:00 am dose wore off around ${fmt(down.t)}<span class="then">${dur(660-down.t)} before his next pill was due.</span>`;sub="Estimated from "+S.checks.length+" voice checks today"+(S.checks.some(c=>c.simulated)?" (simulated patient voice)":"")+". A shorter ON period than usual may mean the dose schedule needs review.";}
+ if(recordingView){
+  sub=last?"Measured from your live voice. Scores use Tulip’s demo baseline.":"Your live voice checks will appear here.";
+  if(up&&down)sub="Estimated from your live voice checks against Tulip’s demo baseline.";
+  else if(S.checks.length===3){
+   F="Live dose timeline complete";
+   sub="These readings did not show a clear onset and wearing-off pattern. The chart shows your measured voice scores.";
+  }
+ }
+ $("#finding").innerHTML=F;$("#findSub").textContent=sub;
+ const stat=(id,v)=>{const e=$(id);e.textContent=v||"Not yet";e.classList.toggle("wait",!v)};
+ stat("#sOnset",up?dur(up.t-420):"");
+ stat("#sOn",up&&down?dur(down.t-up.t):up?"Still ON":"");
+ stat("#sStiff",S.checks.length?S.checks.map(c=>c.stiff).join(", then "):"");
+ // features
+ if(last){
+  const b=base(),f=last.f;
+  const rows=[["Loudness",f.loud-b.loud,"dB",v=>(v>=0?"+":"")+v.toFixed(1)+" dB",clamp(1+(f.loud-b.loud)/10,0,1)],
+   ["Pa-ta-ka speed",f.rate,"",v=>v.toFixed(1)+" a second",clamp(f.rate/b.rate,0,1)],
+   ["Voice clarity",f.hnr-b.hnr,"",v=>(v>=0?"+":"")+v.toFixed(1)+" dB",clamp(1+(f.hnr-b.hnr)/8,0,1)],
+   ["Pitch steadiness",f.sd-b.sd,"",v=>(v>=0?"+":"")+v.toFixed(2)+" wobble",clamp(1-(f.sd-b.sd)/1,0,1)]];
+  $("#featHead").textContent="Check at "+fmt(last.t)+", compared with his best";
+  $("#feat").innerHTML=rows.map(([n,v,,fm,w])=>`<div class="fr"><span>${n}</span><span class="bar"><i style="width:${Math.round(w*100)}%;background:${w<.8?"var(--off)":w<.92?"var(--wear)":"var(--on)"}"></i></span><em class="num ${w<.8?"down":""}">${fm(v)}</em></div>`).join("");
+ } else {
+  $("#featHead").textContent="Latest check, compared with his best";
+  $("#feat").innerHTML='<p class="empty">Measurements appear after the first check.</p>';
+ }
+ $("#log").innerHTML=S.log.length?S.log.map(l=>`<li><time class="num">${fmtShort(l.t)}</time><span>${l.html}</span></li>`).join(""):'<li class="empty">Nothing yet today.</li>';
+ drawChart();
+ renderRecording();
+}
+const chart=$("#chart");
+function drawChart(){
+ const W=chart.clientWidth,H=chart.clientHeight;if(!W)return;
+ const narrow=W<520,L=narrow?28:40,R=narrow?8:96,T=10,B=56;
+ const t0=360,t1=Math.max(720,Math.ceil((S.clock+75)/60)*60),x=t=>L+(t-t0)/(t1-t0)*(W-L-R),y=s=>T+(1-s/100)*(H-T-B);
+ const {k,up,down}=metrics();
+ let g="";
+ // zones
+ [[100,75,"on"],[75,50,"wear"],[50,0,"off"]].forEach(([a,b,s])=>{g+=`<rect x="${L}" y="${y(a)}" width="${W-L-R}" height="${y(b)-y(a)}" fill="${STATE[s].soft}" opacity=".55"/>`;
+  if(!narrow)g+=`<text x="${W-R+10}" y="${(y(a)+y(b))/2+5}" font-size="13" fill="${STATE[s].col}" font-weight="700">${STATE[s].name}</text>`});
+ // hours
+ for(let h=6;h<=t1/60;h++){const X=x(h*60);g+=`<line x1="${X}" x2="${X}" y1="${T}" y2="${H-B}" stroke="var(--line)"/>`;if(!narrow||h%2===0)g+=`<text x="${X}" y="${H-B+18}" font-size="12" fill="var(--mute)" text-anchor="middle">${h>12?h-12:h}${h<12?"am":"pm"}</text>`}
+ [0,50,75,100].forEach(s=>g+=`<text x="${L-8}" y="${y(s)+4}" font-size="12" fill="var(--mute)" text-anchor="end">${s}</text>`);
+ // Yesterday is a sample reference in the regular demo.
+ if(!recordingView){
+  let p="";for(let t=t0;t<=t1;t+=10)p+=(p?"L":"M")+x(t).toFixed(1)+","+y(yesterday(t)).toFixed(1);
+  g+='<path d="'+p+'" fill="none" stroke="var(--mute)" stroke-width="1.6" stroke-dasharray="4 6" opacity=".45"/>';
+ }
+ // doses
+ DOSES.filter(d=>d<=t1).forEach(d=>{const X=x(d),tk=S.taken.includes(d);
+  g+=`<line x1="${X}" x2="${X}" y1="${T}" y2="${H-B}" stroke="var(--plum2)" stroke-width="1.5" stroke-dasharray="${tk?"0":"3 4"}" opacity="${tk?.9:.5}"/>`+
+  `<g transform="translate(${X},${H-B+36})"><rect x="-17" y="-9" width="34" height="18" rx="9" fill="${tk?"var(--plum2)":"none"}" stroke="var(--plum2)" stroke-width="1.5"/><text y="4.5" font-size="11" text-anchor="middle" fill="${tk?"#fff":"var(--plum2)"}" font-weight="700">${fmtShort(d)}</text></g>`});
+ // state ribbon under chart from the estimated curve
+ if(k.length>1){for(let t=k[0].t;t<k[k.length-1].t;t+=5){const s=interp(k,t+2.5);g+=`<rect x="${x(t)}" y="${H-B+2}" width="${x(t+5)-x(t)+.5}" height="6" fill="${STATE[stateOf(s)].col}"/>`}}
+ // line + dots
+ if(k.length){
+  let d="";k.forEach((q,i)=>d+=(i?"L":"M")+x(q.t).toFixed(1)+","+y(q.s).toFixed(1));
+  g+=`<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>`;
+  S.checks.forEach(c=>{g+=`<circle cx="${x(c.t)}" cy="${y(c.score)}" r="9" fill="${STATE[c.state].col}" stroke="var(--bg)" stroke-width="3"/>`;
+   if(!narrow)g+=`<text class="h" x="${x(c.t)}" y="${y(c.score)-16}" font-size="14" font-weight="700" text-anchor="middle" fill="var(--ink)">${c.score}</text>`});
+ }
+ [[up,"took effect",-1],[down,"wore off",recordingView?-1:1]].forEach(([c,l,side])=>{if(c&&!narrow){const X=x(c.t);g+=`<circle cx="${X}" cy="${y(75)}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><text class="h" x="${X+side*12}" y="${y(75)-12}" font-size="14" font-weight="700" text-anchor="${side<0?"end":"start"}" fill="var(--ink)">${l} ${fmtShort(c.t)}</text>`}});
+ // now marker
+ const N=x(S.clock);
+ g+=`<line x1="${N}" x2="${N}" y1="${T}" y2="${H-B}" stroke="var(--pink)" stroke-width="2"/>`;
+ if(!recordingView)g+=`<text x="${N+5}" y="${T+12}" font-size="12" fill="var(--off)" font-weight="700">now</text>`;
+ chart.innerHTML=g;chart.querySelectorAll('text.h').forEach(t=>{t.setAttribute('paint-order','stroke');t.setAttribute('stroke','var(--bg)');t.setAttribute('stroke-width','4');t.setAttribute('stroke-linejoin','round')});
+}
+function interp(k,t){for(let i=1;i<k.length;i++){if(t<=k[i].t){const a=k[i-1],b=k[i];return a.s+(b.s-a.s)*(t-a.t)/(b.t-a.t)}}return k[k.length-1].s}
+const ro=new ResizeObserver(drawChart);ro.observe(chart);
+
+/* ---------- story ---------- */
+function renderSteps(){
+ $("#steps").innerHTML=STEPS.map((s,i)=>`<li class="${i<S.step?"done":i===S.step?"now":""}"><button data-i="${i}" aria-current="${i===S.step?"step":"false"}"><i>${i<S.step?"✓":i+1}</i>${s.label}</button></li>`).join("");$$("#steps button").forEach(b=>b.onclick=()=>setStep(+b.dataset.i));
+ $("#caption").innerHTML=STEPS[S.step].cap;
+ $("#clock").textContent=fmt(S.clock);
+}
+function setStep(i,keepScreen){
+ if(S.running)return;
+ S.step=clamp(i,0,STEPS.length-1);S.clock=STEPS[S.step].t;
+ if(STEPS[S.step].id==="dose"&&!S.taken.includes(420)&&!keepScreen){S.taken.push(420);addLog(420,"Pill taken, logged by voice")}
+ if(!keepScreen){show("vHome")}
+ renderSteps();renderHome();renderDash();
+}
+function cancelCheck(){
+ activeCheck?.abort();activeCheck=null;
+ endAgent();
+ if(!calibrating)stopMic();
+ ringOn=false;S.running=false;
+ $("#live").classList.remove("show");$("#agent").classList.remove("talk");
+}
+function reset(){
+ cancelCheck();
+ clearTimeout(toastT);
+ $("#toast").classList.remove("show");$("#toast").textContent="";
+ S.checks=[];S.taken=[];S.log=[];
+ setStep(0);
+}
+
+/* ---------- setup ---------- */
+const PROMPT=`You are Tulip, a warm, patient voice assistant for people with Parkinson's disease. You run a one-minute voice check. Speak slowly, in short sentences. The patient is {{patient_name}}. It is {{time_now}}. Check type: {{check_type}}. Next pill: {{next_dose_time}}.
+
+Steps, in order:
+1. Greet the patient in one short sentence.
+2. Ask them to take a breath and say "aaah" steadily, then call run_voice_task with task "aaah". Wait for it to finish.
+3. Ask them to say "pa-ta-ka" quickly, then call run_voice_task with task "pataka".
+4. Ask how stiff they feel from 1 (not stiff) to 5 (hard to move). Call record_stiffness with the number.
+5. The app displays the result and ends the call after the stiffness rating. Do not add a closing line or a pill reminder. If the patient explicitly says they took their pill during the check, call log_dose.
+
+Never give medical advice, never suggest changing, skipping or adding a dose, and never mention scores. If the patient feels unwell or unsafe, tell them to contact their care team or emergency services.
+
+Client tools to add (type: client, wait for response: on):
+- run_voice_task(task: string, "aaah" or "pataka")
+- record_stiffness(level: number 1 to 5)
+- finish_check()
+- log_dose()`;
+function seg(id,key,parse=v=>v){$$(id+" button").forEach(b=>{b.setAttribute("aria-pressed",String(String(S[key])===b.dataset.v));b.onclick=()=>{S[key]=parse(b.dataset.v);store.set(key,S[key]);seg(id,key,parse)}})}
+function baseText(){const b=base();$("#baseText").textContent=(S.base?"Using your recorded voice: ":"Using defaults: ")+`loudness ${b.loud.toFixed(1)} dBFS, pa-ta-ka ${b.rate.toFixed(1)} per second, clarity ${b.hnr.toFixed(1)} dB, steadiness ${b.sd.toFixed(2)} semitones.`}
+function openSetup(){$("#agentStatus").innerHTML=AGENT.id?("Agent <b>"+esc(AGENT.id)+"</b> is configured"+(AGENT.server?" on this site&#39;s server":"")+". Paste a different agent ID below to override."):$("#agentStatus").innerHTML;$("#agentId").placeholder=AGENT.id||"ElevenLabs agent ID, for example agent_01abc...";seg("#segMode","mode");seg("#segVoice","voice");seg("#segLen","len",Number);$("#agentId").value=S.agentId&&S.agentId!==AGENT.id?S.agentId:"";$("#prompt").value=PROMPT;baseText();$("#sheet").classList.add("show");$("#closeSetup").focus()}
+function closeSetup(){$("#sheet").classList.remove("show");$("#openSetup").focus()}
+$("#openSetup").onclick=openSetup;$("#closeSetup").onclick=closeSetup;
+$("#sheet").onclick=e=>{if(e.target.id==="sheet")closeSetup()};
+$("#agentId").oninput=e=>{S.agentId=e.target.value.trim();store.set("agentId",S.agentId)};
+$("#copyPrompt").onclick=async()=>{try{await navigator.clipboard.writeText(PROMPT);$("#copyMsg").textContent="Copied."}catch(e){$("#prompt").select();$("#copyMsg").textContent="Select the text above and copy it."}};
+$("#calBtn").onclick=async()=>{
+ if(S.running||calibrating)return;
+ calibrating=true;$("#calBtn").disabled=true;
+ if(!(await ensureMic())){
+  $("#baseText").textContent="No microphone here, so the defaults stay in use.";
+  calibrating=false;$("#calBtn").disabled=false;return;
+ }
+ $("#baseText").textContent="Say “aaah” normally for 4 seconds…";
+ const rec=async(task,ms)=>{const fr=[],t0=performance.now();while(performance.now()-t0<ms){const f=analyseFrame(task==="aaah");f.t=performance.now()-t0;fr.push(f);await sleep(16)}return summarise(task,fr)};
+ const a=await rec("aaah",4000);$("#baseText").textContent="Now say “pa-ta-ka” at your normal fast pace for 4 seconds…";await sleep(600);
+ const p=await rec("pataka",4000);
+ S.base={loud:a.loud,hnr:a.hnr||14,sd:Math.max(a.sd,.15),rate:p.rate||5.5};store.set("base",S.base);$("#calBtn").disabled=false;calibrating=false;stopMic();baseText();renderDash();
+};
+$("#calReset").onclick=()=>{S.base=null;store.set("base",null);baseText();renderDash()};
+$("#resetBtn").onclick=()=>{reset();closeSetup()};
+
+/* ---------- recording controls ---------- */
+const RECORD_STAGES=[
+ {heading:"Before the first pill",hint:"Start the check and follow Tulip’s spoken prompts.",action:"Start morning voice check",active:"Morning voice check"},
+ {heading:"Morning check complete",hint:"Log the pill to mark the dose on the chart.",action:"Log 7:00 am pill"},
+ {heading:"7:00 am pill logged",hint:"Jump the demo clock to 8:00 am and do the next live check.",action:"Start 8:00 am voice check",active:"8:00 am voice check"},
+ {heading:"8:00 am peak check complete",hint:"Jump to 10:15 am and record the last voice check.",action:"Start 10:15 am voice check",active:"10:15 am voice check"},
+ {heading:"Doctor summary ready",hint:"The chart shows the three live readings around this dose."}
+];
+function recordingStage(){
+ if(!S.checks.length)return 0;
+ if(!S.taken.includes(DOSES[0]))return 1;
+ return Math.min(RECORD_STAGES.length-1,S.checks.length+1);
+}
+function renderRecording(){
+ if(!recordingView)return;
+ const phase=recordingStage(),stage=RECORD_STAGES[phase];
+ const checking=S.running&&stage.active;
+ $("#recordPhase").textContent=checking?stage.active:stage.heading;
+ $("#recordHint").textContent=checking?"Wait for Tulip’s prompt, then speak when the ring says Start.":stage.hint;
+ const primary=$("#recordPrimary");
+ primary.hidden=!stage.action;
+ primary.disabled=S.running;
+ primary.textContent=checking?"Voice check in progress":stage.action||"";
+ $("#recordReset").hidden=phase===0&&!S.running;
+ $(".dash").toggleAttribute("data-summary",phase===4);
+}
+async function runRecordingAction(){
+ if(S.running)return;
+ const phase=recordingStage();
+ if(phase===0)return runCheck();
+ if(phase===1)return takePill(DOSES[0]);
+ setStep(phase);
+ await runCheck();
+ if(phase===3&&recordingStage()===4){
+  setStep(4);
+  const finding=$("#finding");
+  finding.tabIndex=-1;
+  finding.focus({preventScroll:matchMedia("(min-width:721px)").matches});
+ }
+}
+$("#recordPrimary").onclick=runRecordingAction;
+$("#recordReset").onclick=()=>{
+ reset();
+ $("#recordPrimary").focus();
+};
+
+/* ---------- wiring ---------- */
+$("#startBtn").onclick=()=>runCheck();
+$("#unwellBtn").onclick=()=>runCheck({unwell:true});
+document.addEventListener("keydown",e=>{
+ if(recordingView)return;
+ if($("#sheet").classList.contains("show")){if(e.key==="Escape")closeSetup();return}
+ if(e.target.matches("input,textarea"))return;
+ const k=e.key.toLowerCase();
+ if(k==="arrowright"||k==="n"){e.preventDefault();setStep(S.step+1)}
+ else if(k==="arrowleft"){e.preventDefault();setStep(S.step-1)}
+ else if(k==="enter"&&!e.target.matches("button")){e.preventDefault();if($("#vHome").classList.contains("show"))runCheck()}
+ else if(k==="q"){runCheck({quick:true})}
+ else if(k==="r"){reset()}
+ else if(k==="s"){openSetup()}
+});
+if(recordingView)$("#clockLabel").textContent="Demo clock";
+$("#today").textContent=new Date(2026,10,28).toLocaleDateString("en-SG",{weekday:"long",day:"numeric",month:"long"});
+setStep(0);
+(async()=>{
+ try{const r=await fetch("../api/agent-session?probe=1",{cache:"no-store"});if(r.ok){const j=await r.json();if(j.agentId){AGENT.id=j.agentId;AGENT.server=true}}}catch(e){}
+ if(AGENT.id)loadEleven().catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>

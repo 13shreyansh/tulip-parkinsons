@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tulip · Voice checks for every Parkinson's dose</title>
+<meta name="description" content="Tulip runs a one-minute voice check around each levodopa dose and shows the neurologist exactly when every dose starts and stops working.">
+<meta property="og:title" content="Tulip · Voice checks for every Parkinson's dose">
+<meta property="og:description" content="One minute of talking, and the whole day of a Parkinson's patient becomes visible to their doctor.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 38V22' stroke='%239fd2c6' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M11 8l4.5 4L20 5l4.5 7L29 8v8c0 5-4 8-9 8s-9-3-9-8z' fill='%23f293b1'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+ --stage:#21142b;--stage2:#2e1d3b;--stage3:#3a2549;--ink-on-stage:#f5eff8;--mute-on-stage:#cbbad7;
+ --pink:#f293b1;--pink-deep:#e5678f;--plum:#4b2363;--plum2:#6a3a86;
+ --on:#147a69;--wear:#b86f08;--off:#b3325a;
+ --on-l:#5cc5ae;--wear-l:#f0b45a;--off-l:#f08aa9;
+ --paper:#fbf8fc;--ink:#1d1424;--mute:#5f5469;--line:#e7e1eb;
+ --font:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ --ease:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scrollbar-color:var(--plum2) var(--stage)}
+body{margin:0;background:var(--stage);color:var(--ink-on-stage);font:18px/1.6 var(--font);-webkit-font-smoothing:antialiased;overflow-x:clip}
+::selection{background:var(--pink);color:var(--stage)}
+a{color:inherit;text-underline-offset:.22em;text-decoration-thickness:1.5px}
+:focus-visible{outline:3px solid var(--pink);outline-offset:3px;border-radius:6px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:0 32px}
+
+/* nav */
+.nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:22px;text-decoration:none}
+.nav nav{display:flex;gap:28px;align-items:center;font-size:16px}
+.nav nav a:not(.btn){text-decoration:none;color:var(--mute-on-stage)}
+.nav nav a:not(.btn):hover{color:var(--ink-on-stage)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 24px;border-radius:16px;font-weight:700;font-size:18px;text-decoration:none;transition:transform .5s var(--ease),box-shadow .5s var(--ease),background .3s}
+.btn-primary{background:var(--pink);color:var(--stage);box-shadow:0 8px 20px -8px #0009,0 2px 4px #0003}
+.btn-primary:hover{transform:translateY(-2px);background:#f6a9c1;box-shadow:0 14px 28px -10px #000b,0 2px 4px #0003}
+.btn-quiet{color:var(--ink-on-stage);border:1.5px solid #ffffff2e}
+.btn-quiet:hover{background:var(--stage2)}
+.nav .btn{min-height:44px;font-size:16px;padding:0 18px}
+
+/* hero */
+.hero{padding:56px 0 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
+.hero h1{font-size:clamp(44px,6.4vw,84px);line-height:1.02;letter-spacing:-.03em;margin:0;max-width:13ch;text-wrap:balance}
+.hero h1 em{font-style:normal;color:var(--pink)}
+.lede{font-size:clamp(19px,1.6vw,22px);color:var(--mute-on-stage);max-width:56ch;margin:22px 0 32px}
+.ctas{display:flex;gap:14px;flex-wrap:wrap}
+.note{font-size:15px;color:var(--mute-on-stage);margin-top:16px}
+
+/* signature chart */
+.day{position:relative;background:var(--paper);color:var(--ink);border-radius:32px;padding:28px 32px 24px;box-shadow:0 40px 80px -30px #000a,0 2px 0 #ffffff10 inset}
+.day header{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:baseline;margin-bottom:6px}
+.day header b{font-size:clamp(20px,2.2vw,28px);line-height:1.2;max-width:28ch;text-wrap:balance}
+.day header span{color:var(--mute);font-size:15px}
+.day svg{display:block;width:100%;height:auto;overflow:visible}
+.day .key{display:flex;gap:22px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:6px}
+.day .key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+#trace{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 2.6s var(--ease) .2s}
+.drawn #trace{stroke-dashoffset:0}
+.dot{opacity:0;transform:scale(.4);transform-box:fill-box;transform-origin:center;transition:opacity .4s,transform .7s var(--ease)}
+.drawn .dot{opacity:1;transform:none}
+.callout{opacity:0;transition:opacity .6s 2.4s}
+.drawn .callout{opacity:1}
+
+/* sections */
+section{padding:112px 0}
+h2{font-size:clamp(34px,4.2vw,56px);line-height:1.06;letter-spacing:-.025em;margin:0 0 20px;max-width:18ch;text-wrap:balance}
+.paper{background:var(--paper);color:var(--ink)}
+.paper .sub,.paper p{color:var(--mute)}
+.sub{font-size:20px;color:var(--mute-on-stage);max-width:60ch;margin:0}
+
+/* gap */
+.gap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:72px;align-items:center}
+.year{display:grid;grid-template-columns:repeat(52,1fr);gap:3px;margin:28px 0 10px}
+.year i{aspect-ratio:1/2.2;border-radius:2px;background:#e7dff0}
+.year i.seen{background:var(--plum)}
+.yearcap{font-size:15px;color:var(--mute)}
+.facts{list-style:none;margin:0;padding:0;display:grid;gap:26px}
+.facts li{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:baseline}
+.facts b{font-size:clamp(30px,3vw,40px);line-height:1;color:var(--plum);min-width:3.2ch}
+.facts p{margin:0;font-size:18px;color:var(--ink)}
+.facts small{display:block;color:var(--mute);font-size:14px;margin-top:4px}
+
+/* how: timeline of a dose */
+.how-axis{position:relative;margin-top:64px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}
+.how-axis:before{content:"";position:absolute;left:0;right:0;top:27px;height:2px;background:linear-gradient(90deg,var(--off-l),var(--pink) 30%,var(--on-l) 55%,var(--wear-l) 85%)}
+.moment{position:relative;padding-top:104px}
+.moment .t{position:absolute;top:0;left:0;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.moment .t i{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--stage2);box-shadow:0 0 0 6px var(--stage)}
+.moment .t span{font-weight:700;font-size:17px;color:var(--pink)}
+.moment h3{font-size:24px;line-height:1.2;margin:0 0 8px}
+.moment p{margin:0;color:var(--mute-on-stage);font-size:17px}
+.moment .say{margin-top:14px;font-size:16px;color:var(--ink-on-stage);background:var(--stage2);border-radius:14px;padding:12px 14px}
+.moment .say em{color:var(--pink);font-style:normal;font-weight:700}
+
+/* measures */
+.measures{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:72px;align-items:start}
+.mlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.mlist li{display:grid;grid-template-columns:11em 1fr;gap:20px;padding:20px 0;border-bottom:1px solid var(--line)}
+.mlist b{font-size:19px;color:var(--ink)}
+.mlist p{margin:0;font-size:17px}
+.personal{margin-top:36px;padding:26px 28px;border-radius:24px;background:#f1eaf6}
+.personal b{display:block;font-size:22px;color:var(--plum);margin-bottom:6px}
+.personal p{margin:0;font-size:17px;color:var(--ink)}
+.cite{font-size:14px;color:var(--mute);margin-top:12px}
+
+/* voice agent */
+.agent{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:center}
+.convo{list-style:none;margin:0;padding:28px;border-radius:28px;background:var(--stage2);display:grid;gap:12px;box-shadow:0 30px 60px -30px #000c}
+.convo li{max-width:85%;padding:12px 16px;border-radius:18px;font-size:17px;line-height:1.45}
+.convo .a{background:var(--stage3);border-bottom-left-radius:6px}
+.convo .p{justify-self:end;background:var(--pink);color:var(--stage);border-bottom-right-radius:6px;font-weight:700}
+.convo .tool{justify-self:center;max-width:none;background:none;padding:2px 0;font-size:14px;color:var(--mute-on-stage);display:flex;gap:8px;align-items:center}
+.convo .tool code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--on-l)}
+.feat{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:16px}
+.feat li{display:grid;grid-template-columns:28px 1fr;gap:14px;font-size:18px;color:var(--mute-on-stage)}
+.feat li b{color:var(--ink-on-stage)}
+.feat svg{margin-top:4px}
+
+/* safety + cta */
+.safe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin-top:40px}
+.safe h3{font-size:22px;margin:14px 0 6px;color:var(--ink)}
+.safe p{margin:0;font-size:17px}
+.end{text-align:center;padding:128px 0 96px}
+.end h2{margin:0 auto 18px;max-width:20ch}
+.end .sub{margin:0 auto 34px}
+.end .ctas{justify-content:center}
+footer{border-top:1px solid #ffffff1a;padding:28px 0 40px;color:var(--mute-on-stage);font-size:15px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+
+@media (max-width:960px){
+ .gap,.measures,.agent{grid-template-columns:1fr;gap:44px}
+ .how-axis{grid-template-columns:1fr 1fr;row-gap:48px}
+ .how-axis:before{display:none}
+ .safe{grid-template-columns:1fr}
+ section{padding:84px 0}
+}
+@media (max-width:640px){
+ body{font-size:17px}
+ .wrap{padding:0 16px}
+ .nav nav a:not(.btn){display:none}
+ .hero{padding-top:24px}
+ .day{padding:20px 16px 18px;border-radius:24px}
+ .how-axis{grid-template-columns:1fr}
+ .mlist li{grid-template-columns:1fr;gap:4px}
+ .year{gap:2px}
+ .btn{width:100%;justify-content:center}
+ .nav .btn{width:auto}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}#trace{stroke-dashoffset:0}.dot,.callout{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+ <header class="nav">
+  <a class="logo" href="/" aria-label="Tulip home">
+   <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 38V22" stroke="#9fd2c6" stroke-width="2.5" stroke-linecap="round"/><path d="M20 30c-4-1-7-4-8-8 4 0 7 3 8 8z" fill="#9fd2c6"/><path d="M11 8l4.5 4L20 5l4.5 7L29 8v8c0 5-4 8-9 8s-9-3-9-8z" fill="#f293b1"/><path d="M20 5l4.5 7-4.5 12-4.5-12z" fill="#e5678f"/></svg>
+   Tulip
+  </a>
+  <nav aria-label="Main">
+   <a href="#problem">The problem</a>
+   <a href="#how">How it works</a>
+   <a href="#voice">The voice</a>
+   <a class="btn btn-primary" href="/demo/">Open the demo</a>
+  </nav>
+ </header>
+
+ <div class="hero">
+  <div>
+   <h1>See when each Parkinson's dose <em>stops working.</em></h1>
+   <p class="lede">Tulip runs a one-minute voice check around every levodopa pill. It scores each check against the patient's own best voice, so the neurologist gets a dose-by-dose map of ON and OFF time instead of a paper diary.</p>
+   <div class="ctas">
+    <a class="btn btn-primary" href="/demo/">Try the live demo
+     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a class="btn btn-quiet" href="#how">How it works</a>
+   </div>
+   <p class="note">Use Chrome with a microphone. The demo works without one too.</p>
+  </div>
+
+  <figure class="day" id="day" aria-label="Example: Mr Tan's voice score through one morning">
+   <header><b>The 7:00 am dose wore off at 9:40 am, 1 h 20 min before the next pill.</b><span>Mr Tan, 68 · sample patient</span></header>
+   <svg viewBox="0 0 1000 300" role="img" aria-label="Voice score chart: low before the 7am pill, high by 8am, falling into wearing-off by 10am, low again before 11am">
+    <defs><clipPath id="plot"><rect x="40" y="10" width="900" height="220"/></clipPath></defs>
+    <rect x="40" y="10" width="900" height="55" fill="#d7efe9" opacity=".7"/>
+    <rect x="40" y="65" width="900" height="55" fill="#fbeacd" opacity=".75"/>
+    <rect x="40" y="120" width="900" height="110" fill="#f8dbe4" opacity=".7"/>
+    <g font-size="15" font-weight="700" font-family="inherit">
+     <text x="950" y="43" fill="#147a69">ON</text>
+     <text x="950" y="98" fill="#b86f08">Wearing</text>
+     <text x="950" y="180" fill="#b3325a">OFF</text>
+    </g>
+    <g stroke="#e3dbe9" stroke-width="1">
+     <line x1="40" x2="40" y1="10" y2="230"/><line x1="190" x2="190" y1="10" y2="230"/><line x1="340" x2="340" y1="10" y2="230"/><line x1="490" x2="490" y1="10" y2="230"/><line x1="640" x2="640" y1="10" y2="230"/><line x1="790" x2="790" y1="10" y2="230"/><line x1="940" x2="940" y1="10" y2="230"/>
+    </g>
+    <g font-size="14" fill="#5f5469" text-anchor="middle" font-family="inherit">
+     <text x="40" y="252">6am</text><text x="190" y="252">7am</text><text x="340" y="252">8am</text><text x="490" y="252">9am</text><text x="640" y="252">10am</text><text x="790" y="252">11am</text><text x="940" y="252">12pm</text>
+    </g>
+    <g>
+     <line x1="190" x2="190" y1="10" y2="230" stroke="#6a3a86" stroke-width="2"/>
+     <line x1="790" x2="790" y1="10" y2="230" stroke="#6a3a86" stroke-width="2" stroke-dasharray="4 5"/>
+     <g transform="translate(190,282)"><rect x="-26" y="-13" width="52" height="26" rx="13" fill="#6a3a86"/><text y="5" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">pill</text></g>
+     <g transform="translate(790,282)"><rect x="-26" y="-13" width="52" height="26" rx="13" fill="none" stroke="#6a3a86" stroke-width="1.5"/><text y="5" font-size="13" font-weight="700" fill="#6a3a86" text-anchor="middle">next</text></g>
+    </g>
+    <path id="trace" pathLength="1" clip-path="url(#plot)" d="M152 162 L190 162 C230 160 250 40 290 32 C320 27 340 26 360 28 C420 34 470 52 540 66 C590 76 620 82 652 86 C700 100 740 130 777 150" fill="none" stroke="#1d1424" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g stroke="#fbf8fc" stroke-width="4">
+     <circle class="dot" style="transition-delay:.2s" cx="152" cy="162" r="11" fill="#b3325a"/>
+     <circle class="dot" style="transition-delay:1s" cx="340" cy="26" r="11" fill="#147a69"/>
+     <circle class="dot" style="transition-delay:1.9s" cx="652" cy="86" r="11" fill="#b86f08"/>
+     <circle class="dot" style="transition-delay:2.5s" cx="777" cy="150" r="11" fill="#b3325a"/>
+    </g>
+    <g class="callout" font-family="inherit">
+     <circle cx="540" cy="65" r="6" fill="#fbf8fc" stroke="#1d1424" stroke-width="2.5"/>
+     <text x="540" y="50" font-size="15" font-weight="700" fill="#1d1424" text-anchor="middle" paint-order="stroke" stroke="#fbf8fc" stroke-width="5" stroke-linejoin="round">wore off 9:40</text>
+     <circle cx="262" cy="65" r="6" fill="#fbf8fc" stroke="#1d1424" stroke-width="2.5"/>
+     <text x="250" y="92" font-size="15" font-weight="700" fill="#1d1424" text-anchor="end" paint-order="stroke" stroke="#fbf8fc" stroke-width="5" stroke-linejoin="round">took effect 7:29</text>
+    </g>
+   </svg>
+   <div class="key"><span><i style="background:#147a69"></i>ON, the medicine is working</span><span><i style="background:#b86f08"></i>Wearing off</span><span><i style="background:#b3325a"></i>OFF, symptoms are back</span></div>
+  </figure>
+ </div>
+</div>
+
+<section class="paper" id="problem">
+ <div class="wrap gap">
+  <div>
+   <h2>Doctors see a snapshot. Patients live the whole day.</h2>
+   <p class="sub">As Parkinson's progresses, each levodopa dose wears off sooner. The neurologist adjusts timing from a clinic visit every few months, usually while the patient is at their best, plus whatever they remember to write in a paper diary.</p>
+   <div class="year" aria-hidden="true" id="year"></div>
+   <p class="yearcap">One year of weeks. The two dark marks are the clinic visits.</p>
+  </div>
+  <ul class="facts">
+   <li><b class="num">40%</b><p>of people with Parkinson's already have speech changes when they're diagnosed. The share grows as the disease advances.<small>Frontiers in Neurology, 2026</small></p></li>
+   <li><b class="num">1</b><p>item out of the whole MDS-UPDRS rating scale covers speech, scored by ear during the visit.<small>Movement Disorder Society scale, item III.1</small></p></li>
+   <li><b>OFF</b><p>time is the main measure used to judge Parkinson's medication, and today it is mostly tracked with paper diaries.<small>Pompili et al., medication-state review</small></p></li>
+  </ul>
+ </div>
+</section>
+
+<section id="how">
+ <div class="wrap">
+  <h2>Three short checks around one pill.</h2>
+  <p class="sub">The app already knows the dose schedule, so it asks at the moments that matter. The patient does about five minutes of talking a day, spread out.</p>
+  <div class="how-axis">
+   <div class="moment">
+    <div class="t"><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f08aa9" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i><span>6:45 am</span></div>
+    <h3>Before the pill</h3>
+    <p>The patient is at their lowest after a night without medicine. This is the most valuable sample of the day.</p>
+    <p class="say"><em>Tulip:</em> Take a breath, and say "aaah" until the circle fills.</p>
+   </div>
+   <div class="moment">
+    <div class="t"><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f293b1" stroke-width="2.2" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="M9.5 8.5l5 7"/></svg></i><span>7:00 am</span></div>
+    <h3>The dose, logged by voice</h3>
+    <p>"I took my pill" is all it takes. Every later check is timed from that moment.</p>
+    <p class="say"><em>Tulip:</em> Got it. Your 7:00 pill is logged.</p>
+   </div>
+   <div class="moment">
+    <div class="t"><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5cc5ae" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span>8:00 am</span></div>
+    <h3>At its peak</h3>
+    <p>An hour later the medicine should be working best. Louder, faster, steadier speech shows it is.</p>
+    <p class="say"><em>Tulip:</em> You sound strong and clear.</p>
+   </div>
+   <div class="moment">
+    <div class="t"><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f0b45a" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg></i><span>10:15 am</span></div>
+    <h3>Wearing off</h3>
+    <p>Before the next pill, Tulip listens for the voice getting softer and slower, and flags it for the doctor.</p>
+    <p class="say"><em>Tulip:</em> You sound a little softer than at 8. I've shared this with Dr Lim.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="paper">
+ <div class="wrap measures">
+  <div>
+   <h2>What one minute of voice tells us.</h2>
+   <p class="sub">Speech is one of the finest motor skills we have, so the slowness and stiffness of Parkinson's show up in it. Tulip measures four things in the browser, on clean microphone audio.</p>
+   <div class="personal">
+    <b>Compared with the patient, not the population.</b>
+    <p>Between people, ON and OFF voices overlap. Within one person the change is much clearer. So every check is scored against that patient's own best voice.</p>
+    <p class="cite">Jain et al. 2021: ON/OFF sensitivity 0.86, specificity 0.78. Pah et al. 2021: AUC 0.81 from sustained vowels. Thies et al. 2025, npj Parkinson's Disease.</p>
+   </div>
+  </div>
+  <ul class="mlist">
+   <li><b>Loudness</b><p>Speech gets quieter as a dose wears off. Measured in decibels during the held "aaah".</p></li>
+   <li><b>Pa-ta-ka speed</b><p>Syllables per second when repeating "pa-ta-ka" fast. Slower rates point to bradykinesia, the hallmark slowness.</p></li>
+   <li><b>Voice clarity</b><p>How much of the sound is clean tone versus breathy noise (harmonics-to-noise ratio).</p></li>
+   <li><b>Pitch steadiness</b><p>How much the pitch wobbles during a held note. An unsteady voice wobbles more.</p></li>
+   <li><b>Stiffness, in their words</b><p>A 1 to 5 rating spoken or tapped, kept beside the measurements so the doctor sees both.</p></li>
+  </ul>
+ </div>
+</section>
+
+<section id="voice">
+ <div class="wrap agent">
+  <div>
+   <h2>A voice that older patients will actually answer.</h2>
+   <p class="sub">An ElevenLabs conversational agent runs each check. It guides the tasks, copes with real life ("I took it late today"), and hands the measuring to Tulip through tool calls.</p>
+   <ul class="feat">
+    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5cc5ae" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Runs the check by conversation.</b> It asks for the "aaah", the "pa-ta-ka" and the stiffness rating, then reads back the result kindly.</span></li>
+    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5cc5ae" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Logs the pill when the patient says so.</b> The dose time anchors every measurement that day.</span></li>
+    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5cc5ae" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Measures on clean audio.</b> The agent's microphone is paused during each task, so compression never touches the voice measures.</span></li>
+    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f0b45a" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Next:</b> check-in phone calls timed to doses for patients without smartphones, and checks in Mandarin, Malay and Tamil.</span></li>
+   </ul>
+  </div>
+  <ol class="convo" aria-label="Example conversation">
+   <li class="a">Good morning, Mr Tan. Let's do your check before your first pill. Take a breath and say "aaah".</li>
+   <li class="tool"><code>run_voice_task("aaah")</code> measured in the browser</li>
+   <li class="a">Lovely. Now "pa-ta-ka", as fast as you can.</li>
+   <li class="tool"><code>run_voice_task("pataka")</code></li>
+   <li class="a">How stiff do you feel, from 1 to 5?</li>
+   <li class="p">Four. I'm taking my pill now.</li>
+   <li class="tool"><code>record_stiffness(4)</code> · <code>log_dose()</code></li>
+   <li class="a">Thank you. Your 7:00 pill is logged. I'll check in again at 8.</li>
+  </ol>
+ </div>
+</section>
+
+<section class="paper">
+ <div class="wrap">
+  <h2>It watches and reports. The doctor decides.</h2>
+  <div class="safe">
+   <div><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#4b2363" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><h3>Never touches the dose</h3><p>Tulip reminds and records. It never suggests changing, skipping or adding a pill. Those calls stay with the neurologist.</p></div>
+   <div><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#4b2363" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><h3>No scores for the patient</h3><p>Patients hear plain words like "you sound strong". The numbers go to the clinician, who has the context to read them.</p></div>
+   <div><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#4b2363" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h3>Monitoring, not diagnosis</h3><p>Voice can't tell Parkinson's apart from every other condition. Tulip tracks a known patient between visits. It doesn't diagnose anyone.</p></div>
+  </div>
+ </div>
+</section>
+
+<div class="wrap end">
+ <h2>One minute of talking, and the whole day becomes visible.</h2>
+ <p class="sub">Follow Mr Tan through one dose: a morning check, his pill, the peak, and the moment it wears off.</p>
+ <div class="ctas"><a class="btn btn-primary" href="/demo/">Open the live demo
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+</div>
+
+<footer><div class="wrap"><span>Tulip. The tulip is the symbol of Parkinson's awareness.</span><span>Mr Tan and Dr Lim are sample people. Not a medical device.</span></div></footer>
+
+<script>
+(function(){
+ var y=document.getElementById("year"),h="";
+ for(var i=0;i<52;i++)h+='<i class="'+(i===10||i===36?"seen":"")+'"></i>';
+ y.innerHTML=h;
+ var d=document.getElementById("day");
+ if(!("IntersectionObserver" in window)){d.classList.add("drawn");return}
+ var io=new IntersectionObserver(function(e){if(e[0].isIntersecting){d.classList.add("drawn");io.disconnect()}},{threshold:.35});
+ io.observe(d);
+})();
+</script>
+</body>
+</html>

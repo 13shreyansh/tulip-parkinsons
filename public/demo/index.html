@@ -728,7 +728,8 @@ function patientResult(c,best){
  else if(c.state==="on"){h="You sound strong and clear";p="Your medicine seems to be working well. Enjoy your morning."}
  else if(c.state==="wear"){
   h="You sound a little softer";
-  p=(best&&best.state==="on"?`Softer than at ${fmt(best.t)}. `:"")+(nd?`Your ${fmt(nd)} pill is in ${dur(nd-c.t)}.`:"");
+  const reference=recordingView?S.checks.findLast(check=>check.t<c.t&&check.state==="on"):best;
+  p=(reference?.state==="on"?`Softer than at ${fmt(reference.t)}. `:"")+(nd?`Your ${fmt(nd)} pill is in ${dur(nd-c.t)}.`:"");
   alert=`dose may be wearing off, ${nd?dur(nd-c.t)+" before the "+fmt(nd)+" pill":"between doses"}`;
  } else {h="You sound softer and slower than usual";p="If you feel unwell, please call your care team.";alert="voice in OFF range between doses"}
  return {icon:ic,col:cl,h,p,alert,pillDue};
@@ -855,9 +856,12 @@ function renderHome(){
 /* ---------- dashboard ---------- */
 function curve(){
  // knots: checks plus the dose time holding the pre-dose value
- const k=S.checks.map(c=>({t:c.t,s:c.score}));
- S.taken.forEach(d=>{const pre=[...k].filter(x=>x.t<=d).pop();if(pre&&!k.some(x=>x.t===d))k.push({t:d,s:pre.s,dose:true})});
- return k.sort((a,b)=>a.t-b.t);
+ const checks=S.checks.map(c=>({t:c.t,s:c.score}));
+ const doses=S.taken.flatMap(t=>{
+  const pre=checks.findLast(check=>check.t<=t);
+  return pre&&pre.t!==t?[{t,s:pre.s}]:[];
+ });
+ return [...checks,...doses].sort((a,b)=>a.t-b.t);
 }
 function crossings(k,th){const out=[];for(let i=1;i<k.length;i++){const a=k[i-1],b=k[i];if((a.s<th)!==(b.s<th)){out.push({t:a.t+(th-a.s)/(b.s-a.s)*(b.t-a.t),up:b.s>=th})}}return out}
 function metrics(){
@@ -956,13 +960,13 @@ function drawChart(){
  // line + dots
  if(k.length){
   let d="";k.forEach((q,i)=>d+=(i?"L":"M")+x(q.t).toFixed(1)+","+y(q.s).toFixed(1));
-  g+=`<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>`;
+  g+=`<path data-score-curve d="${d}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>`;
   S.checks.forEach(c=>{
    const sample=recordingView&&c.simulated,color=STATE[c.state].col;
    g+=`<circle data-reading="${sample?"sample":"live"}" cx="${x(c.t)}" cy="${y(c.score)}" r="${narrow&&t1>=1140?6:9}" fill="${sample?"var(--bg)":color}" stroke="${sample?color:"var(--bg)"}" stroke-width="3"><title>${fmt(c.t)} ${sample?"sample":"voice check"}, score ${c.score}</title></circle>`;
    if(!narrow)g+=`<text class="h" x="${x(c.t)}" y="${y(c.score)+(c.score>88?23:-16)}" font-size="14" font-weight="700" text-anchor="middle" fill="var(--ink)">${c.score}</text>`});
  }
- [[up,"took effect",-1],[down,"wore off",recordingView?-1:1]].forEach(([c,l,side])=>{if(c&&!narrow){const X=x(c.t);g+=`<circle cx="${X}" cy="${y(75)}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><text class="h" x="${X+side*12}" y="${y(75)-12}" font-size="14" font-weight="700" text-anchor="${side<0?"end":"start"}" fill="var(--ink)">${l} ${fmtShort(c.t)}</text>`}});
+ [[up,"took effect",-1],[down,"wore off",recordingView&&t1===720?-1:1]].forEach(([c,l,side])=>{if(c&&!narrow){const X=x(c.t);g+=`<circle cx="${X}" cy="${y(75)}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><text class="h" x="${X+side*12}" y="${y(75)-12}" font-size="14" font-weight="700" text-anchor="${side<0?"end":"start"}" fill="var(--ink)">${l} ${fmtShort(c.t)}</text>`}});
  // now marker
  const N=x(S.clock);
  g+=`<line x1="${N}" x2="${N}" y1="${T}" y2="${H-B}" stroke="var(--pink)" stroke-width="2"/>`;

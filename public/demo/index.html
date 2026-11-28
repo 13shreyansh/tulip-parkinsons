@@ -98,6 +98,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .dots{display:flex;gap:8px;justify-content:center;margin-top:8px}
 .dots i{width:10px;height:10px;border-radius:50%;background:#e1d8e8}
 .dots i.on{background:var(--plum)}
+.retry-task{align-self:center;margin-top:12px}
 .scale{display:grid;gap:8px;margin-top:14px}
 .scale button{min-height:56px;border-radius:16px;border:2px solid #ddd3e5;background:#fff;font-size:19px;display:flex;align-items:center;gap:14px;padding:0 16px;text-align:left}
 .scale button b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#f1ebf5;font-size:17px}
@@ -129,8 +130,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .find{font-size:clamp(24px,2.2vw,34px);line-height:1.14;margin:0;text-wrap:balance;max-width:34ch}
 .find .then{display:block;color:var(--mute);font-size:.66em;line-height:1.3;margin-top:4px}
 .stat b.wait{color:var(--mute);font-size:20px;font-weight:400}
-.you{min-height:1.4em;margin:8px 4px 0;font-size:16px;color:#5f5469;text-align:right}
-.you:not(:empty):before{content:"You: ";font-weight:700;color:#3b1d4f}
 .find+p{margin:6px 0 0;color:var(--mute);font-size:15px}
 .fig{position:relative;height:clamp(220px,31vh,330px)}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -288,10 +287,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
    <div class="view" id="vCheck">
     <div class="agent" id="agent"><span class="dot"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span><span id="agentText">Hello</span></div>
-    <p class="you" id="youText" aria-live="polite"></p>
     <div class="task"><small id="taskStep">Step 1 of 3</small><h2 id="taskTitle">Say "aaah"</h2></div>
     <div class="ringwrap"><canvas id="ring"></canvas><div class="ringlabel" id="ringLabel"></div></div>
     <div class="dots" id="dots"><i></i><i></i><i></i></div>
+    <button type="button" class="btn alt retry-task" id="retryTask" hidden>Try this exercise again</button>
    </div>
 
    <div class="view" id="vStiff">
@@ -359,7 +358,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <h3>Agent voice</h3>
   <div class="seg" id="segVoice"><button data-v="eleven">ElevenLabs agent</button><button data-v="mute">Captions only</button></div>
   <input type="text" id="agentId" placeholder="ElevenLabs agent ID, for example agent_01abc..." aria-label="ElevenLabs agent ID">
-  <p id="agentStatus">Paste an ElevenLabs agent ID to use it here. If the agent is unavailable, follow the on-screen prompts.</p>
+  <p id="agentStatus">Use a rating-only ElevenLabs agent here. You can also tap a rating.</p>
   <textarea id="prompt" readonly></textarea>
   <div class="row"><button class="btn alt" id="copyPrompt">Copy agent setup</button><span class="base" id="copyMsg"></span></div>
 
@@ -408,9 +407,11 @@ const STATE={on:{name:"ON",col:"var(--on)",soft:"var(--on-soft)"},wear:{name:"We
 /* ---------- scoring ---------- */
 function score(f){
  const b=base();
- const pL=clamp((b.loud-f.loud)*4,0,40), pR=clamp((1-f.rate/b.rate)*100,0,30),
-       pC=clamp((b.hnr-f.hnr)*2.5,0,20), pS=clamp((f.sd-b.sd)*12,0,10);
- return Math.round(clamp(100-pL-pR-pC-pS,3,100));
+ const hasRate=Number.isFinite(f.rate);
+ const pL=clamp((b.loud-f.loud)*4,0,40),pR=hasRate?clamp((1-f.rate/b.rate)*100,0,30):0,
+       pC=clamp((b.hnr-f.hnr)*2.5,0,20),pS=clamp((f.sd-b.sd)*12,0,10);
+ const measuredWeight=hasRate?100:70;
+ return Math.round(clamp(100-(pL+pR+pC+pS)*100/measuredWeight,3,100));
 }
 // preset voices for simulated mode and quick checks, relative to the baseline
 function simFeatures(kind){
@@ -446,10 +447,12 @@ function stopMic(){
  if(AC&&AC.state!=="closed")AC.close().catch(()=>{});
  MIC=AC=AN=BUF=null;
 }
-function analyseFrame(withPitch){
+function analyseFrame(withPitch,shortEnvelope=false){
  AN.getFloatTimeDomainData(BUF);
- let ss=0;for(let i=0;i<BUF.length;i++)ss+=BUF[i]*BUF[i];
- const db=20*Math.log10(Math.sqrt(ss/BUF.length)+1e-9);
+ const windowLength=shortEnvelope?Math.min(BUF.length,Math.round(AC.sampleRate*.020)):BUF.length;
+ let sum=0;
+ for(let i=BUF.length-windowLength;i<BUF.length;i++)sum+=BUF[i]*BUF[i];
+ const db=20*Math.log10(Math.sqrt(sum/windowLength)+1e-9);
  let f0=0,r=0;
  if(withPitch&&db>-55){
   const sr=AC.sampleRate,N=1024,minL=Math.floor(sr/400),maxL=Math.min(Math.floor(sr/70),BUF.length-N);
@@ -483,14 +486,13 @@ function summarise(task,frames){
  const peaks=[];let lastMin=Infinity;
  for(let i=1;i<e.length-1;i++){
   lastMin=Math.min(lastMin,e[i].db);
-  if(e[i].db>=e[i-1].db&&e[i].db>e[i+1].db&&e[i].db>floor+8&&e[i].db>-55&&e[i].db-lastMin>=4){
-   if(!peaks.length||e[i].t-peaks[peaks.length-1].t>=90){peaks.push(e[i]);lastMin=Infinity}
+  if(e[i].db>=e[i-1].db&&e[i].db>e[i+1].db&&e[i].db>floor+5&&e[i].db>-55&&e[i].db-lastMin>=3){
+   if(!peaks.length||e[i].t-peaks[peaks.length-1].t>=55){peaks.push(e[i]);lastMin=Infinity}
   }
  }
- let rate=0;
- if(peaks.length>=3)rate=(peaks.length-1)/((peaks[peaks.length-1].t-peaks[0].t)/1000);
- else rate=peaks.length/(frames.length?(frames[frames.length-1].t-frames[0].t)/1000:1);
- return {rate:clamp(rate,0,9),syllables:peaks.length};
+ if(peaks.length<2)return {rate:null};
+ const rate=(peaks.length-1)/((peaks[peaks.length-1].t-peaks[0].t)/1000);
+ return {rate:clamp(rate,0,15)};
 }
 
 /* ---------- ring visual ---------- */
@@ -516,8 +518,8 @@ let toastT;function toast(t){const e=$("#toast");e.textContent=t;e.classList.add
 function setDots(n){$$("#dots i").forEach((d,i)=>d.classList.toggle("on",i<n))}
 
 const TASKS={
- aaah:{title:'Say "aaah"',line:"Take a breath and hold aaah. Pause when you finish."},
- pataka:{title:'Say "pa-ta-ka"',line:"Repeat pa-ta-ka as fast and clearly as you can. Pause when you finish."}
+ aaah:{title:'Say "aaah"',cue:"prepare-vowel",line:"Hold “ah” after Go. Pause when you finish."},
+ pataka:{title:'Say "pa-ta-ka"',cue:"prepare-syllables",line:"Repeat “pa-ta-ka” as fast as you can after Go."}
 };
 function taskLabel(title,detail=""){
  const label=$("#ringLabel");
@@ -526,18 +528,16 @@ function taskLabel(title,detail=""){
  heading.textContent=title;
  label.replaceChildren(heading,detail);
 }
-let startCueBytes;
-function loadStartCue(){
- if(!startCueBytes){
-  startCueBytes=fetch("../audio/check-start.mp3",{signal:AbortSignal.timeout(2500)})
-   .then(response=>response.ok?response.arrayBuffer():null).catch(()=>null);
- }
- return startCueBytes;
+const cueAudio={};
+function loadCue(name){
+ const extension=name==="go"?".wav":".mp3";
+ return cueAudio[name]??=fetch("../audio/"+name+extension,{signal:AbortSignal.timeout(2500)})
+  .then(response=>response.ok?response.arrayBuffer():null).catch(()=>null);
 }
-async function playStartCue(signal){
+async function playCue(name,signal){
  const context=AC;
  try{
-  const bytes=await loadStartCue();
+  const bytes=await loadCue(name);
   if(!bytes||signal.aborted||context!==AC)return;
   const clip=await context.decodeAudioData(bytes.slice(0));
   if(signal.aborted||context!==AC)return;
@@ -550,36 +550,41 @@ async function playStartCue(signal){
     clearTimeout(timeout);
     signal.removeEventListener("abort",end);
     player.onended=null;
+    if(context===AC)$("#agent").classList.remove("talk");
     try{player.stop()}catch{}
     player.disconnect();
     resolve();
    }
    signal.addEventListener("abort",end,{once:true});
    player.onended=end;
+   $("#agent").classList.add("talk");
    try{player.start()}catch{end()}
   });
  }catch{
   // The visible countdown still works if audio playback is unavailable.
  }
 }
-async function getReady(signal,spoken){
- taskLabel("Get ready","We’re starting in three seconds");
- if(spoken)await playStartCue(signal);
+async function getReady(task,signal,spoken){
+ taskLabel("Get ready","Start after Go");
+ if(spoken){
+  loadCue("go");
+  await playCue(TASKS[task].cue,signal);
+ }
  const began=performance.now(),expect=3000,quiet=[];
  while(!signal.aborted){
   const elapsed=performance.now()-began;
   if(elapsed>=expect)break;
   taskLabel(String(Math.ceil((expect-elapsed)/1000)),"Get ready");
-  if(elapsed<1700)quiet.push(analyseFrame(false).db);
+  if(elapsed<1700)quiet.push(analyseFrame(false,task==="pataka").db);
   await sleep(40);
  }
  quiet.sort((a,b)=>a-b);
  const roomLevel=quiet[Math.floor(quiet.length*.3)]??-70;
- return Math.max(-52,roomLevel+10);
+ return Math.max(task==="aaah"?-52:-55,roomLevel+(task==="aaah"?10:8));
 }
 async function captureSpeech(task,threshold,signal){
  const vowel=task==="aaah",deadline=performance.now()+18000;
- const onsetNeeded=vowel?320:180,minimumSpeech=vowel?800:350;
+ const onsetNeeded=vowel?320:120,minimumSpeech=vowel?800:320;
  const onsetGap=vowel?100:220,silenceToFinish=vowel?700:750;
  const captureLimit=(S.len+4)*1000;
  let frames=[],began=null,lastVoice=null,voicedMs=0,recording=false,previous=performance.now();
@@ -587,7 +592,7 @@ async function captureSpeech(task,threshold,signal){
  while(!signal.aborted&&performance.now()<deadline){
   const now=performance.now(),dt=Math.min(75,now-previous);
   previous=now;
-  const frame=analyseFrame(vowel);
+  const frame=analyseFrame(vowel,!vowel);
   const voiced=frame.db>=threshold&&(!vowel||frame.f0>0);
   if(voiced){
    began??=now;
@@ -606,40 +611,51 @@ async function captureSpeech(task,threshold,signal){
     if(now-lastVoice>=silenceToFinish||now-began>=captureLimit){
      if(voicedMs<minimumSpeech)break;
      const usable=vowel?frames.filter(f=>f.voiced):frames.filter(f=>f.t<=lastVoice-began+100);
-     const sample=summarise(task,usable);
-     if(vowel||sample.syllables>=2){
-      ringProg=1;
-      taskLabel("Done");
-      return sample;
-     }
-     break;
+     ringProg=1;
+     taskLabel("Done");
+     return summarise(task,usable);
     }
    }
   }
-  await sleep(32);
+  await sleep(vowel?32:16);
  }
  if(!signal.aborted)taskLabel("Try again","I didn’t hear enough to finish");
  return null;
 }
-async function recordTask(task,signal,agent=null){
- const cue=TASKS[task],vowel=task==="aaah";
+function waitForRetry(signal,button){
+ return new Promise(resolve=>{
+  function finish(retry){
+   signal.removeEventListener("abort",abort);
+   button.onclick=null;
+   button.hidden=true;
+   resolve(retry);
+  }
+  const abort=()=>finish(false);
+  button.hidden=false;
+  button.onclick=()=>finish(true);
+  signal.addEventListener("abort",abort,{once:true});
+ });
+}
+async function recordTask(task,signal,spoken){
+ const cue=TASKS[task],vowel=task==="aaah",retry=$("#retryTask");
  show("vCheck");
+ $("#agentText").textContent=cue.line;
  $("#taskTitle").textContent=cue.title;
  $("#taskStep").textContent="Step "+(vowel?1:2)+" of 3";
  setDots(vowel?1:2);
- ringProg=0;ringLevel=0;ringStart();
- if(agent){
-  taskLabel("Listen","Tulip will tell you when to start");
-  if(!(await agent.afterPrompt())||signal.aborted)return null;
-  agent.mute(true);
- }else $("#agentText").textContent=cue.line;
- try{
-  const threshold=await getReady(signal,!!agent);
-  return signal.aborted?null:await captureSpeech(task,threshold,signal);
- }finally{
+ while(!signal.aborted){
+  ringProg=0;ringLevel=0;ringStart();
+  const threshold=await getReady(task,signal,spoken);
+  if(signal.aborted)return null;
+  taskLabel("Go");
+  if(spoken){await playCue("go",signal);await sleep(90)}
+  if(signal.aborted)return null;
+  const sample=await captureSpeech(task,threshold,signal);
   ringLevel=0;
-  agent?.mute(false);
+  if(sample||signal.aborted)return sample;
+  if(!(await waitForRetry(signal,retry)))return null;
  }
+ return null;
 }
 function showStiffness(onRating,canSpeak){
  show("vStiff");
@@ -665,25 +681,13 @@ async function runCheck(opts={}){
    if(!signal.aborted)toast(recordingView?"Allow microphone access, then start the check again.":"Allow microphone access to record, or press Q for a sample check.");
    return;
   }
-  if(S.voice==="eleven"&&(S.agentId||AGENT.id)){
-   try{await runEleven(step,unwell,signal);return}
-   catch{
-    if(signal.aborted)return;
-    toast("Voice connection unavailable. Follow the prompts on screen.");
-   }
-  }
-  const held=await recordTask("aaah",signal);
-  const repeated=held&&await recordTask("pataka",signal);
-  if(signal.aborted)return;
-  if(!repeated){
-   show("vHome");renderHome();
-   toast("I didn't hear enough. Start the check to try again.");
-   return;
-  }
-  const stiffness=await new Promise(resolve=>{
-   showStiffness(resolve,false);
-   signal.addEventListener("abort",()=>resolve(null),{once:true});
-  });
+  const spoken=S.voice==="eleven";
+  const held=await recordTask("aaah",signal,spoken);
+  const repeated=held&&await recordTask("pataka",signal,spoken);
+  if(signal.aborted||!repeated)return;
+  ringOn=false;
+  stopMic();
+  const stiffness=await askStiffness(signal,step,unwell,spoken);
   if(!signal.aborted)finishCheck({...held,...repeated},stiffness,unwell,false);
  }finally{
   if(activeCheck===controller){
@@ -760,100 +764,60 @@ async function agentConnection(){
  const id=manual||AGENT.id;if(!id)throw new Error("No ElevenLabs agent set up");
  return {agentId:id,connectionType:"websocket"};
 }
-async function runEleven(step,unwell,signal){
- const lib=await loadEleven();
- if(signal.aborted)return;
- const samples={aaah:null,pataka:null};
- let session,finished=false,recording=false,speaking=false,modeChanged=performance.now(),lastUserMessage="",resolveDone;
- const done=new Promise(resolve=>resolveDone=resolve);
- const sessionController=new AbortController();
- const abortSession=()=>{sessionController.abort();resolveDone()};
- signal.addEventListener("abort",abortSession,{once:true});
- const micSignal=sessionController.signal;
- $("#youText").textContent="";
- show("vCheck");$("#taskStep").textContent="";$("#taskTitle").textContent="Your voice check";
- setDots(0);ringProg=0;ringLevel=0;taskLabel("Connecting");ringStart();
- $("#agentText").textContent="Connecting to your Tulip assistant…";
+function askStiffness(signal,step,unwell,spoken){
+ return new Promise(resolve=>{
+  let completed=false,disconnected=false,lastUserMessage="";
+  function finish(value){
+   if(completed)return;
+   completed=true;
+   signal.removeEventListener("abort",cancel);
+   endAgent();
+   resolve(value);
+  }
+  const cancel=()=>finish(null);
+  showStiffness(finish,false);
+  signal.addEventListener("abort",cancel,{once:true});
+  if(!spoken||!(S.agentId||AGENT.id))return;
 
- function finish(level){
-  if(finished||micSignal.aborted)return "Check already ended.";
-  if(!samples.aaah||!samples.pataka||!Number.isInteger(level)||level<1||level>5){
-   return "The check needs both recordings and a stiffness rating from 1 to 5.";
-  }
-  finished=true;
-  if(conv===session)endAgent();
-  finishCheck({...samples.aaah,...samples.pataka},level,unwell,false);
-  resolveDone();
-  return "Check complete. End the call.";
- }
- const agent={
-  async afterPrompt(){
-   const requested=performance.now(),deadline=requested+5000;
-   while(!micSignal.aborted&&performance.now()<deadline){
-    if(!speaking&&performance.now()-Math.max(modeChanged,requested)>=350)return true;
-    await sleep(25);
-   }
-   return false;
-  },
-  mute(value){
-   try{session?.setMicMuted(value)}catch{}
-  }
- };
- try{
-  const conn=await agentConnection();
-  if(signal.aborted)return;
-  session=await lib.Conversation.startSession({...conn,
-   dynamicVariables:{patient_name:"Mr Tan",check_type:unwell?"unwell, patient asked for a check":step,time_now:fmt(S.clock),next_dose_time:"shown on the patient's screen after the check"},
-   clientTools:{
-    run_voice_task:async({task})=>{
-     if(micSignal.aborted)return "Check ended.";
-     const expected=samples.aaah?"pataka":"aaah";
-     const requested=String(task).toLowerCase().replace(/[^a-z]/g,"");
-     if(recording)return "Wait for the current recording to finish.";
-     if(samples.pataka)return "Both tasks are complete. Ask for the stiffness rating.";
-     if(requested!==expected)return "Ask for "+expected+" first.";
-     recording=true;
-     let sample;
-     try{sample=await recordTask(expected,micSignal,agent)}
-     finally{recording=false}
-     if(micSignal.aborted)return "Check ended.";
-     if(!sample)return "Not recorded. Ask the patient to try the same task again, then call the tool for that task.";
-     samples[expected]=sample;
-     if(samples.pataka)showStiffness(finish,true);
-     return expected==="aaah"?"Aaah recorded. Ask for pa-ta-ka next.":"Pa-ta-ka recorded. Ask for the stiffness rating now.";
-    },
-    record_stiffness:async({level})=>finish(Number(level)),
-    log_dose:async()=>{
-     const dose=DOSES.find(d=>Math.abs(d-S.clock)<=30&&!S.taken.includes(d));
-     if(!dose||!/\b(?:i(?:'ve| have)? (?:just )?(?:took|taken) (?:my|the) (?:pill|dose|medicine))\b/i.test(lastUserMessage)){
-      return "No dose was logged. The patient can confirm it on screen. Continue the voice check without a reminder.";
+  const prompt=$("#stiffPrompt");
+  prompt.textContent="How stiff do you feel? Connecting voice. You can tap a rating now.";
+  const tapOnly=()=>{
+   disconnected=true;
+   if(!completed)prompt.textContent="How stiff do you feel right now? Tap one.";
+  };
+
+  async function connect(){
+   const [lib,conn]=await Promise.all([loadEleven(),agentConnection()]);
+   if(completed)return;
+   const session=await lib.Conversation.startSession({...conn,
+    dynamicVariables:{patient_name:"Mr Tan",check_type:unwell?"unwell":step,time_now:fmt(S.clock),next_dose_time:"shown on screen"},
+    clientTools:{
+     record_stiffness:async({level})=>{
+      const rating=Number(level);
+      if(!Number.isInteger(rating)||rating<1||rating>5)return "Please ask for a rating from one to five.";
+      finish(rating);
+      return "Rating saved.";
+     },
+     log_dose:async()=>{
+      const dose=DOSES.find(d=>Math.abs(d-S.clock)<=30&&!S.taken.includes(d));
+      if(completed||!dose||!/\b(?:i(?:'ve| have)? (?:just )?(?:took|taken) (?:my|the) (?:pill|dose|medicine))\b/i.test(lastUserMessage))return "The patient can confirm the dose on screen.";
+      takePill(dose,true);lastUserMessage="";
+      return "Dose logged. Continue with the stiffness rating.";
      }
-     takePill(dose,true);lastUserMessage="";
-     return "Dose logged. Continue the voice check without a reminder.";
     },
-    finish_check:async()=>finished?"Check complete. End the call.":"Complete both recordings and record the patient's stiffness first."
-   },
-   onMessage:({message,source})=>{
-    if(!message||micSignal.aborted||finished)return;
-    if(source==="user"){lastUserMessage=message;$("#youText").textContent=message}
-    else $("#agentText").textContent=message;
-   },
-   onModeChange:({mode})=>{
-    if(micSignal.aborted||finished)return;
-    speaking=mode==="speaking";modeChanged=performance.now();
-    $("#agent").classList.toggle("talk",speaking);
-   },
-   onDisconnect:abortSession
-  });
-  if(micSignal.aborted||finished)stopSession(session);
-  else conv=session;
-  await done;
-  if(!finished&&!signal.aborted)throw new Error("The voice check disconnected");
- }finally{
-  signal.removeEventListener("abort",abortSession);
-  sessionController.abort();
-  if(conv===session)endAgent();
- }
+    onConnect:()=>{
+     if(!completed)prompt.textContent="How stiff do you feel right now? Say a number or tap one.";
+    },
+    onMessage:({message,source})=>{
+     if(source==="user"&&message&&!completed)lastUserMessage=message;
+    },
+    onDisconnect:tapOnly
+   });
+   if(completed||disconnected)stopSession(session);
+   else conv=session;
+  }
+  connect().catch(tapOnly);
+ });
 }
 function stopSession(session){
  try{session.setVolume({volume:0})}catch{}
@@ -920,7 +884,7 @@ function renderDash(){
  if(last){
   const b=base(),f=last.f;
   const rows=[["Loudness",f.loud-b.loud,"dB",v=>(v>=0?"+":"")+v.toFixed(1)+" dB",clamp(1+(f.loud-b.loud)/10,0,1)],
-   ["Pa-ta-ka speed",f.rate,"",v=>v.toFixed(1)+" a second",clamp(f.rate/b.rate,0,1)],
+   ["Pa-ta-ka speed",f.rate,"",v=>Number.isFinite(v)?v.toFixed(1)+" a second":"Unclear",clamp(f.rate/b.rate,0,1)],
    ["Voice clarity",f.hnr-b.hnr,"",v=>(v>=0?"+":"")+v.toFixed(1)+" dB",clamp(1+(f.hnr-b.hnr)/8,0,1)],
    ["Pitch steadiness",f.sd-b.sd,"",v=>(v>=0?"+":"")+v.toFixed(2)+" wobble",clamp(1-(f.sd-b.sd)/1,0,1)]];
   $("#featHead").textContent="Check at "+fmt(last.t)+", compared with his best";
@@ -1003,22 +967,7 @@ function reset(){
 }
 
 /* ---------- setup ---------- */
-const PROMPT=`You are Tulip, a warm, patient voice assistant for people with Parkinson's disease. You run a one-minute voice check. Speak slowly, in short sentences. The patient is {{patient_name}}. It is {{time_now}}. Check type: {{check_type}}. Next pill: {{next_dose_time}}.
-
-Steps, in order:
-1. Greet the patient in one short sentence.
-2. Ask them to hold “aaah” once the countdown ends, then call run_voice_task with task "aaah". Wait for it to finish.
-3. Ask them to repeat “pa-ta-ka” as fast and clearly as they can after the countdown, then call run_voice_task with task "pataka". Tell them to pause when finished. Wait for the recording to finish.
-4. Ask how stiff they feel from 1 (not stiff) to 5 (hard to move). Call record_stiffness with the number.
-5. The app displays the result and ends the call after the stiffness rating. Do not add a closing line or a pill reminder. If the patient explicitly says they took their pill during the check, call log_dose.
-
-Never give medical advice, never suggest changing, skipping or adding a dose, and never mention scores. If the patient feels unwell or unsafe, tell them to contact their care team or emergency services.
-
-Client tools to add (type: client, wait for response: on):
-- run_voice_task(task: string, "aaah" or "pataka")
-- record_stiffness(level: number 1 to 5)
-- finish_check()
-- log_dose()`;
+const PROMPT='You are Tulip. The app has already guided both voice exercises. As your first message, ask “How stiff do you feel, from one to five?” Accept a number or words such as not stiff, a little, somewhat, very or hard to move. Call record_stiffness with the rating. If unclear, ask only for a number from one to five. Call log_dose only if the patient explicitly reports taking their pill. End quietly after the rating. Do not give exercise instructions, scores, pill reminders or medical advice.\n\nClient tools with Wait for response on:\n- record_stiffness(level: integer from 1 to 5)\n- log_dose()';
 function seg(id,key,parse=v=>v){$$(id+" button").forEach(b=>{b.setAttribute("aria-pressed",String(String(S[key])===b.dataset.v));b.onclick=()=>{S[key]=parse(b.dataset.v);store.set(key,S[key]);seg(id,key,parse)}})}
 function baseText(){const b=base();$("#baseText").textContent=(S.base?"Using your recorded voice: ":"Using defaults: ")+`loudness ${b.loud.toFixed(1)} dBFS, pa-ta-ka ${b.rate.toFixed(1)} per second, clarity ${b.hnr.toFixed(1)} dB, steadiness ${b.sd.toFixed(2)} semitones.`}
 function openSetup(){$("#agentStatus").innerHTML=AGENT.id?("Agent <b>"+esc(AGENT.id)+"</b> is configured"+(AGENT.server?" on this site&#39;s server":"")+". Paste a different agent ID below to override."):$("#agentStatus").innerHTML;$("#agentId").placeholder=AGENT.id||"ElevenLabs agent ID, for example agent_01abc...";seg("#segMode","mode");seg("#segVoice","voice");seg("#segLen","len",Number);$("#agentId").value=S.agentId&&S.agentId!==AGENT.id?S.agentId:"";$("#prompt").value=PROMPT;baseText();$("#sheet").classList.add("show");$("#closeSetup").focus()}
@@ -1061,7 +1010,7 @@ function renderRecording(){
  const phase=recordingStage(),stage=RECORD_STAGES[phase];
  const checking=S.running&&stage.active;
  $("#recordPhase").textContent=checking?stage.active:stage.heading;
- $("#recordHint").textContent=checking?"Wait for the countdown. Start speaking on Start and pause when you finish.":stage.hint;
+ $("#recordHint").textContent=checking?"Wait for Go, then speak. Pause when you finish.":stage.hint;
  const primary=$("#recordPrimary");
  primary.hidden=!stage.action;
  primary.disabled=S.running;

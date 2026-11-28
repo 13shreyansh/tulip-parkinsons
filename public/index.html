@@ -107,6 +107,8 @@ h2{font-size:clamp(34px,4.2vw,56px);line-height:1.06;letter-spacing:-.025em;marg
 .personal b{display:block;font-size:22px;color:var(--plum);margin-bottom:6px}
 .personal p{margin:0;font-size:17px;color:var(--ink)}
 .cite{font-size:14px;color:var(--mute);margin-top:12px}
+.personal .research{margin-top:14px}
+.personal .research a{color:var(--plum);font-weight:700}
 
 /* voice agent */
 .agent{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:center}
@@ -274,7 +276,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
  </div>
 </section>
 
-<section class="paper">
+<section class="paper" id="voice-analysis">
  <div class="wrap measures">
   <div>
    <h2>What one minute of voice tells us.</h2>
@@ -283,6 +285,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <b>Compared with the patient, not the population.</b>
     <p>Between people, ON and OFF voices overlap. Within one person the change is much clearer. So every check is scored against that patient's own best voice.</p>
     <p class="cite">Jain et al. 2021: ON/OFF sensitivity 0.86, specificity 0.78. Pah et al. 2021: AUC 0.81 from sustained vowels. Thies et al. 2025, npj Parkinson's Disease.</p>
+    <p class="research"><a href="https://www.nature.com/articles/s41531-025-01045-5" target="_blank" rel="noopener">Digital speech biomarkers can measure acute effects of levodopa in Parkinson’s disease</a>. Sousa et al., <i>npj Parkinson’s Disease</i>, 2025. The study compared speech in 51 people with Parkinson’s before and after levodopa.</p>
    </div>
   </div>
   <ul class="mlist">

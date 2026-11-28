@@ -20,10 +20,10 @@ Tulip gives patients a short, spoken check before and after a dose. The clinicia
 | --- | --- | --- |
 | **6:45 am** | Start the morning voice check. Follow Tulip’s prompts to hold “aaah,” repeat “pa-ta-ka” as fast and clearly as you can, and say or tap a stiffness rating. | The first voice score and stiffness rating. |
 | **7:00 am** | Click **Log 7:00 am pill**. | The dose marker. |
-| **8:00 am** | Start the next voice check and repeat the tasks. | The post-dose reading beside the first one. |
-| **10:15 am** | Finish the last voice check. | All three readings and an estimate of when the effect started and faded, if the readings support one. |
+| **8:00 am** | Click **Add 8:00 am sample**. | An illustrative peak reading beside the live morning result. |
+| **10:15 am** | Click **Add 10:15 am sample**. | A second sample and a highlighted example wearing-off estimate. |
 
-The **live demo** keeps the patient and clinician views side by side. Each check starts when you click its button. Allow microphone access. Listen to each instruction, wait for the three-second countdown and **Go**, then speak. Pause when you finish. The demo clock jumps between checks in the scenario. You provide the voice input each time.
+The **live demo** keeps the patient and clinician views side by side. The morning check uses your microphone. The two later stages add labeled sample readings. Allow microphone access. Listen to each instruction, wait for the three-second countdown and **Go**, then speak. Pause when you finish. The demo clock jumps between stages so the whole dose timeline fits a short walkthrough.
 
 To try the whole timeline without a microphone, open the [sample demo](https://tulip-parkinsons.shreyanshagarwal134.chatgpt.site/demo/). Press **Q** at **Morning check**, click **I took my pill**, then press **Q** at both **Peak check** and **Wearing off**. The dashboard labels those readings as simulated.
 

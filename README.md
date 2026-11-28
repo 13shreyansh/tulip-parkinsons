@@ -21,7 +21,7 @@ Tulip gives patients a short, spoken check before and after a dose. The clinicia
 | **6:45 am** | Start the morning voice check. Follow Tulip’s prompts to hold “aaah,” repeat “pa-ta-ka” as fast and clearly as you can, and say or tap a stiffness rating. | The first voice score and stiffness rating. |
 | **7:00 am** | Click **Log 7:00 am pill**. | The dose marker. |
 | **8:00 am** | Click **Add 8:00 am sample**. | An illustrative peak reading beside the live morning result. |
-| **10:15 am** | Click **Add 10:15 am sample**. | A second sample and a highlighted example wearing-off estimate. |
+| **10:15 am** | Click **Add 10:15 am sample**. | A second sample, an example wearing-off estimate, and the example ON interval. |
 
 The **live demo** keeps the patient and clinician views side by side. The morning check uses your microphone. The two later stages add labeled sample readings. Allow microphone access. Listen to each instruction, wait for the three-second countdown and **Go**, then speak. Pause when you finish. The demo clock jumps between stages so the whole dose timeline fits a short walkthrough.
 
@@ -31,7 +31,7 @@ To try the whole timeline without a microphone, open the [sample demo](https://t
 
 1. **Tulip leads each exercise with an ElevenLabs voice.** One instruction is followed by a three-second countdown and a spoken “Go.” A pause ends the recording. The conversational agent joins after both exercises to collect the stiffness rating.
 2. **The browser measures the voice.** Web Audio captures the task input. Tulip measures loudness, syllable rate, voice clarity, and pitch steadiness. The browser measures both exercises before opening the conversational session.
-3. **The dashboard builds the timeline.** Tulip scores the measurements against a reference baseline. It uses crossings of the demo’s ON threshold to estimate onset and wearing-off between readings. When the readings show an inconclusive pattern, the live summary shows the measurements.
+3. **The dashboard builds the timeline.** Tulip scores the measurements against a reference baseline. It uses crossings of the demo’s ON threshold to estimate onset and wearing-off between readings. The recording view labels the sample-based interval as an example. When onset is unclear, it measures the interval from the first post-dose ON sample to estimated wearing off.
 
 The browser handles the acoustic analysis and keeps the day’s readings in page memory. ElevenLabs handles the spoken interaction through a signed session. The Worker requests that session using the server-side API key.
 

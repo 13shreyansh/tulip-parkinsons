@@ -331,7 +331,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   </div>
   <div class="stats">
    <div class="stat"><small>Took effect after the 7:00 pill</small><b class="num" id="sOnset">–</b></div>
-   <div class="stat"><small>ON time from this dose</small><b class="num" id="sOn">–</b></div>
+   <div class="stat"><small id="sOnLabel">ON time from this dose</small><b class="num" id="sOn">–</b></div>
    <div class="stat"><small>Stiffness he reported, out of 5</small><b class="num" id="sStiff">–</b></div>
   </div>
   <div class="lower">
@@ -857,15 +857,15 @@ function metrics(){
  const k=curve(),x=crossings(k,75);
  const up=x.find(c=>c.up&&c.t>=DOSES[0]);
  const observedPeak=recordingView?S.checks.find(c=>c.t>DOSES[0]&&c.score>=75):null;
- const latestKnownOn=up?.t??observedPeak?.t;
- const down=latestKnownOn===undefined?null:x.find(c=>!c.up&&c.t>latestKnownOn);
- return {k,up,down};
+ const onReference=up?.t??observedPeak?.t;
+ const down=onReference===undefined?null:x.find(c=>!c.up&&c.t>onReference);
+ return {k,up,down,onReference};
 }
 function yesterday(t){ // sample curve: four doses, each peaking ~1h after and fading
  let s=34;DOSES.forEach(d=>{const dt=t-d;if(dt>0)s=Math.max(s,34+58*Math.exp(-(((dt-70)/95)**2)))});return s;
 }
 function renderDash(){
- const {k,up,down}=metrics(),last=S.checks[S.checks.length-1];
+ const {up,down,onReference}=metrics(),last=S.checks[S.checks.length-1];
  // headline
  let F="Waiting for today's first voice check",sub="Dr Lim's view. Each dot is a one-minute voice check, scored against Mr Tan's own best voice.";
  if(last&&!S.taken.length){F=`Morning check: voice in the ${STATE[last.state].name} range before his first pill`;}
@@ -888,7 +888,11 @@ function renderDash(){
  $("#finding").innerHTML=F;$("#findSub").textContent=sub;
  const stat=(id,v)=>{const e=$(id);e.textContent=v||"Not yet";e.classList.toggle("wait",!v)};
  stat("#sOnset",up?dur(up.t-DOSES[0]):down?"Unclear":"");
- stat("#sOn",up&&down?dur(down.t-up.t):down?"Unclear":up?"Still ON":"");
+ const exampleInterval=sampleCount===2&&down;
+ $("#sOnLabel").textContent=exampleInterval
+  ?(up?"Example ON interval":"Example ON interval from "+fmt(onReference))
+  :"ON time from this dose";
+ stat("#sOn",down?dur(down.t-onReference):up?"Still ON":"");
  stat("#sStiff",S.checks.length?S.checks.map(c=>c.stiff).join(", then "):"");
  // features
  if(last){

@@ -83,6 +83,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .big:active{translate:0 3px;box-shadow:0 3px 0 #2f1240}
 .big small{display:block;font-weight:400;font-size:15px;opacity:.85}
 .ghost{width:100%;min-height:62px;border-radius:20px;border:2px solid #d9cfe1;background:#fff;font-size:19px;font-weight:700;margin-top:10px;color:#3b1d4f}
+.ghost.sample-check{min-height:44px;font-size:16px}
 
 .agent{display:flex;gap:10px;align-items:flex-start;background:#f4eef8;border-radius:20px;padding:12px 14px;min-height:76px;font-size:18px;line-height:1.35}
 .agent .dot{flex:none;width:30px;height:30px;border-radius:50%;background:var(--plum);display:grid;place-items:center;margin-top:1px}
@@ -212,7 +213,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 [data-recording] .scale{gap:5px;margin-top:8px}
 [data-recording] .scale button{min-height:43px}
 [data-recording] .result{padding-top:10px}
-[data-recording] #startBtn,[data-recording] #unwellBtn,[data-recording] #resultActions{display:none}
+[data-recording] #startBtn,[data-recording] #sampleCheck,[data-recording] #unwellBtn,[data-recording] #resultActions{display:none}
 [data-recording] .toast{bottom:16px}
 [data-recording] .dash{padding:14px 18px;gap:9px;border-radius:18px;align-content:start}
 [data-recording] .doctor-label{display:block;font-size:21px;font-weight:700;margin:0}
@@ -264,7 +265,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <p id="recordHint">The doctor’s chart updates as you go.</p>
  </div>
  <div class="record-actions">
-  <button type="button" class="record-primary" id="recordPrimary">Start voice check</button>
+  <button type="button" class="record-primary" id="recordPrimary">Start my check</button>
+  <button type="button" id="recordSample">Add morning sample</button>
   <button type="button" id="recordReset" hidden>Reset</button>
  </div>
 </section>
@@ -283,6 +285,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div class="pills" id="pills"></div>
     <div id="mine" style="margin-bottom:auto"></div>
     <button class="big" id="startBtn"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Start my check<small>About 1 minute</small></span></button>
+    <button type="button" class="ghost sample-check" id="sampleCheck">Add sample</button>
     <button class="ghost" id="unwellBtn">I don't feel right now</button>
    </div>
 
@@ -874,21 +877,25 @@ function renderDash(){
  if(up&&down){F=`The 7:00 am dose wore off around ${fmt(down.t)}<span class="then">${dur(660-down.t)} before his next pill was due.</span>`;sub="Estimated from "+S.checks.length+" voice checks today"+(S.checks.some(c=>c.simulated)?" (simulated patient voice)":"")+". A shorter ON period than usual may mean the dose schedule needs review.";}
  const sampleCount=recordingView?S.checks.filter(check=>check.simulated).length:0;
  if(recordingView){
-  sub=last?"Measured from your live voice. Scores use Tulip’s demo baseline.":"Your live morning check will appear here.";
-  if(sampleCount===1){
-   F="8:00 am sample added";
-   sub="The morning reading is live. The 8:00 am reading is a sample.";
-  }
-  if(sampleCount===2){
-   F=down?"Example wearing-off time around "+fmt(down.t)+'<span class="then">'+dur(660-down.t)+' before the next pill</span>':"Example dose timeline complete";
-   sub="The morning reading is live. The 8:00 am and 10:15 am readings are samples.";
+  sub=last?"Measured from your live voice. Scores use Tulip’s demo baseline.":"Start with your voice or add a morning sample.";
+  if(sampleCount){
+   sub=sampleCount===S.checks.length
+    ?"The displayed readings are samples."
+    :"The morning reading is live. The follow-up readings are samples.";
+   if(S.checks.length===3){
+    F=down?"Example wearing-off time around "+fmt(down.t)+'<span class="then">'+dur(660-down.t)+' before the next pill</span>':"Example dose timeline complete";
+   }else if(last.t===STEPS[2].t){
+    F="8:00 am sample added";
+   }else if(!S.taken.length){
+    F="Morning sample added";
+   }
   }
  }
  $("#sampleLegend").hidden=sampleCount===0;
  $("#finding").innerHTML=F;$("#findSub").textContent=sub;
  const stat=(id,v)=>{const e=$(id);e.textContent=v||"Not yet";e.classList.toggle("wait",!v)};
  stat("#sOnset",up?dur(up.t-DOSES[0]):down?"Unclear":"");
- const exampleInterval=sampleCount===2&&down;
+ const exampleInterval=sampleCount>0&&down;
  $("#sOnLabel").textContent=exampleInterval
   ?(up?"Example ON interval":"Example ON interval from "+fmt(onReference))
   :"ON time from this dose";
@@ -1010,11 +1017,11 @@ $("#resetBtn").onclick=()=>{reset();closeSetup()};
 
 /* ---------- recording controls ---------- */
 const RECORD_STAGES=[
- {heading:"Before the first pill",hint:"Start the check and follow Tulip’s spoken prompts.",action:"Start morning voice check",active:"Morning voice check"},
+ {heading:"Before the first pill",hint:"Use your microphone or add a sample to start the walkthrough.",action:"Start my check",active:"Morning voice check"},
  {heading:"Morning check complete",hint:"Log the pill to mark the dose on the chart.",action:"Log 7:00 am pill"},
  {heading:"7:00 am pill logged",hint:"Jump to 8:00 am and add the peak sample.",action:"Add 8:00 am sample"},
  {heading:"8:00 am peak sample added",hint:"Add the 10:15 am sample to complete the doctor’s timeline.",action:"Add 10:15 am sample"},
- {heading:"Doctor summary ready",hint:"Point to the live morning reading and the two sample checks."}
+ {heading:"Doctor summary ready",hint:"The chart shows the three readings around the 7:00 am pill."}
 ];
 function recordingStage(){
  if(!S.checks.length)return 0;
@@ -1031,6 +1038,7 @@ function renderRecording(){
  primary.hidden=!stage.action;
  primary.disabled=S.running;
  primary.textContent=checking?"Voice check in progress":stage.action||"";
+ $("#recordSample").hidden=phase!==0;
  $("#recordReset").hidden=phase===0&&!S.running;
  $(".dash").toggleAttribute("data-summary",phase===4);
 }
@@ -1049,6 +1057,11 @@ async function runRecordingAction(){
  }
 }
 $("#recordPrimary").onclick=runRecordingAction;
+$("#recordSample").onclick=()=>{
+ if(recordingStage()!==0)return;
+ cancelCheck();
+ runCheck({quick:true});
+};
 $("#recordReset").onclick=()=>{
  reset();
  $("#recordPrimary").focus();
@@ -1056,6 +1069,7 @@ $("#recordReset").onclick=()=>{
 
 /* ---------- wiring ---------- */
 $("#startBtn").onclick=()=>runCheck();
+$("#sampleCheck").onclick=()=>runCheck({quick:true});
 $("#unwellBtn").onclick=()=>runCheck({unwell:true});
 document.addEventListener("keydown",e=>{
  if(recordingView)return;

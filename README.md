@@ -2,11 +2,11 @@
 
 **Short voice checks to help clinicians see how a Parkinson’s medication dose is working between visits.**
 
-[Open the live demo](https://tulip-parkinsons.shreyanshagarwal134.chatgpt.site/record/) · [Run locally](#run-locally)
+[Open the live demo](https://tulip-parkinsons.shreyanshagarwal134.chatgpt.site/record/) · [View the completed sample graph](https://tulip-parkinsons.shreyanshagarwal134.chatgpt.site/record/?view=sample-summary) · [Run locally](#run-locally)
 
 ![Tulip’s patient view beside the clinician dashboard, with three sample voice checks around a 7:00 am dose](docs/tulip-dose-timeline.jpg)
 
-*The published demo with three sample readings for a fictional patient. The chart marks the dose, the readings, and the estimated wearing-off time.*
+*The morning portion of the demo with three sample readings for a fictional patient. The chart marks the dose, the readings, and the estimated wearing-off time.*
 
 ## Why we built it
 
@@ -20,12 +20,12 @@ Tulip gives patients a short, spoken check before and after a dose. The clinicia
 | --- | --- | --- |
 | **6:45 am** | Choose **Start my check** for the microphone or **Add morning sample** for an example reading. In the live check, hold “aaah,” repeat “pa-ta-ka” as fast and clearly as you can, and say or tap a stiffness rating. | The first voice score and stiffness rating. |
 | **7:00 am** | Click **Log 7:00 am pill**. | The dose marker. |
-| **8:00 am** | Click **Add 8:00 am sample**. | An illustrative peak reading beside the live morning result. |
+| **8:00 am** | Click **Add 8:00 am sample**. | An illustrative peak reading beside the morning result. |
 | **10:15 am** | Click **Add 10:15 am sample**. | A second sample, an example wearing-off estimate, and the example ON interval. |
 
-The **live demo** keeps the patient and clinician views side by side. The two later stages add labeled sample readings. To use the microphone for the morning check, choose **Start my check** and allow microphone access. Listen to each instruction, wait for the three-second countdown and **Go**, then speak. Pause when you finish. The demo clock jumps between stages so the whole dose timeline fits a short walkthrough.
+The **live demo** keeps the patient and clinician views side by side. The follow-up checks add labeled sample readings. To use the microphone for the morning check, choose **Start my check** and allow microphone access. Listen to each instruction, wait for the three-second countdown and **Go**, then speak. Pause when you finish. The demo clock jumps to the time of each dose and check.
 
-To try the whole timeline without a microphone, click **Add morning sample**, **Log 7:00 am pill**, **Add 8:00 am sample**, then **Add 10:15 am sample**. The doctor’s chart labels all three readings as samples.
+To try the full day without a microphone, click **Add morning sample** and follow the buttons through the 7:00 am, 11:00 am, 3:00 pm and 7:00 pm doses. Each dose has a peak sample and a wearing-off sample. **View graph** brings the chart into view after the first dose cycle. After the 10:15 pm sample, the chart shows all four doses and nine labeled sample readings.
 
 ## How it works
 

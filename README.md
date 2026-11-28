@@ -2,7 +2,7 @@
 
 **Short voice checks to help clinicians see how a Parkinson’s medication dose is working between visits.**
 
-[Open the live demo](https://tulip-parkinsons.shreyanshagarwal134.chatgpt.site/record/) · [View the completed sample graph](https://tulip-parkinsons.shreyanshagarwal134.chatgpt.site/record/?view=sample-summary) · [Run locally](#run-locally)
+[Open the live demo](https://tulip-parkinsons.shreyanshagarwal134.chatgpt.site/demo/) · [View the completed sample graph](https://tulip-parkinsons.shreyanshagarwal134.chatgpt.site/demo/?view=sample-summary) · [Run locally](#run-locally)
 
 ![Tulip’s patient view beside the clinician dashboard, with three sample voice checks around a 7:00 am dose](docs/tulip-dose-timeline.jpg)
 
@@ -45,11 +45,11 @@ cd tulip-parkinsons
 npm run dev
 ```
 
-Open [the local recording view](http://127.0.0.1:4321/record/) or [the sample demo](http://127.0.0.1:4321/demo/). The sample flow works without API keys. Set `PORT` to use a different local port.
+Open [the local live demo](http://127.0.0.1:4321/demo/) or [the completed sample graph](http://127.0.0.1:4321/demo/?view=sample-summary). The sample flow works without API keys. Set `PORT` to use a different local port.
 
 ### Connect your own ElevenLabs agent
 
-1. Open `/demo/` → **Presenter setup** → **Copy agent setup**. Set the agent’s first message to “How stiff do you feel, from one to five?” and use the rating prompt from the setup panel.
+1. Open `/demo/?view=presenter` → **Presenter setup** → **Copy agent setup**. Set the agent’s first message to “How stiff do you feel, from one to five?” and use the rating prompt from the setup panel.
 2. Configure the client tools below with **Wait for response** enabled.
 3. Set these values in a local `.env` file and restart the server.
 
